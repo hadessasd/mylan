@@ -1,0 +1,21 @@
+{
+  "name": "hadaya",
+  "version": "1.0.0",
+  "description": "HADAYA — authentic Japanese skincare for the UAE, with the Skin Score scanner.",
+  "main": "server.js",
+  "type": "module",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "fetch-model": "node scripts/fetch-model.mjs",
+    "build": "npm run fetch-model"
+  },
+  "dependencies": {
+    "@mediapipe/tasks-vision": "0.10.14",
+    "express": "^4.21.2",
+    "three": "^0.170.0"
+  }
+}
