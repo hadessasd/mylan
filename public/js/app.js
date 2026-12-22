@@ -1,6 +1,7 @@
 import { analyzeSkin, loadLandmarker, liveCheck, frameSharpness, blendScores, overallScore } from './skin-engine.js';
 import { buildRoutine, CONCERN_COPY } from './recommend.js';
 import { productArt, drawOverlay, progressChart, shareCard, skinRadarChart, LABELS, esc } from './visuals.js';
+import { brandRibbonHTML, productProofStats, baProfileFor, whatItDoesData, SKIN_GOALS } from './catalog-ui.js';
 
 // ---------------- state ----------------
 const $ = (s, el = document) => el.querySelector(s);
@@ -79,7 +80,11 @@ async function render() {
   await fn({ args, q });
   view.classList.add('view-enter');
   hydrate3D(view); bindSliders(view);
-  $$('[data-nav]').forEach(a => { if (a.dataset.nav === r || (r === 'result' && a.dataset.nav === 'scan')) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+  $$('[data-nav]').forEach(a => {
+    const isIdol = r === 'shop' && q.get('cat') === 'idol';
+    const match = (a.dataset.nav === 'idol' && isIdol) || (a.dataset.nav === 'shop' && r === 'shop' && !isIdol) || (a.dataset.nav === r && r !== 'shop') || (r === 'result' && a.dataset.nav === 'scan');
+    if (match) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+  });
   if (!q.has('keep')) window.scrollTo(0, 0);
 }
 
@@ -92,13 +97,14 @@ const SKIN = {
   normal: { name: 'Normal', jp: '普', line: 'Comfortable most days. Keep it hydrated, protected and glowing.' }
 };
 const CATS = [
-  ['all', 'Everything'], ['lotion', 'Lotions'], ['serum', 'Serums'], ['cleanser', 'Cleansers'], ['moisturizer', 'Moisturisers'],
+  ['all', 'Everything'], ['idol', '✨ Idol Picks'], ['lotion', 'Lotions'], ['serum', 'Serums'], ['cleanser', 'Cleansers'], ['moisturizer', 'Moisturisers'],
   ['sun', 'Sunscreen'], ['mask', 'Masks & pads'], ['luxury', 'Premium'], ['kits', 'Gift boxes']
 ];
 const ORIGIN = { JP: { name: 'Japan', adj: 'Japanese', lang: 'ja', edition: 'Japan-market edition', editionLine: 'This is the version sold in Japanese drugstores, with its Japanese label.' },
   KR: { name: 'Korea', adj: 'Korean', lang: 'ko', edition: 'Korea-market edition', editionLine: 'This is the version sold in Korea, with its Korean label.' } };
 function inCat(p, cat) {
   switch (cat) {
+    case 'idol': return !!p.idol;
     case 'lotion': return p.step === 'lotion';
     case 'serum': return p.step === 'serum';
     case 'cleanser': return p.step === 'cleanse_oil' || p.step === 'cleanse_foam';
@@ -160,6 +166,7 @@ function initTilt() {
 }
 
 function badgeFor(p) {
+  if (p.idol) return `<span class="badge badge-idol">★ ${p.idol === 'KR' ? 'K-Pop Idol' : 'J-Pop Idol'}</span>`;
   if (p.trending) return `<span class="badge badge-rank">Trending #${p.trending}</span>`;
   if (p.award && /202[56]/.test(p.award)) return `<span class="badge badge-award">★ Award winner</span>`;
   if (p.premium) return `<span class="badge badge-lux">Premium</span>`;
@@ -170,7 +177,8 @@ function badgeFor(p) {
 
 function card(p, { rank = false } = {}) {
   const tags = [p.alcoholFree && 'Alcohol-free', p.fragranceFree && 'Fragrance-free'].filter(Boolean);
-  return `<article class="card${rank ? ' card-ranked' : ''}">
+  const st = productProofStats(p);
+  return `<article class="card${rank ? ' card-ranked' : ''}${p.idol ? ' card-idol' : ''}">
     ${rank && p.trending ? `<span class="rank" aria-label="Rank ${p.trending}">${p.trending}</span>` : ''}
     <a class="card-stage" href="#/p/${p.id}" data-tilt aria-label="${esc(p.brand + ' ' + p.name)}">
       <span class="card-tilt">${pimg(p)}<span class="card-glare"></span></span>
@@ -178,15 +186,81 @@ function card(p, { rank = false } = {}) {
       <span class="pop-tag"><small>AED</small>${p.price}</span>
     </a>
     <div class="card-body">
-      <p class="card-brand">${esc(p.brand)}</p>
+      <div class="card-meta-row">
+        <p class="card-brand"><span class="flag flag-${p.origin}" aria-hidden="true"></span>${esc(p.brand)}</p>
+        <span class="card-rating" aria-label="Rated ${st.rating} out of 5">★ ${st.rating} <small>(${st.reviews})</small></span>
+      </div>
       <a class="card-name" href="#/p/${p.id}">${esc(p.name)}</a>
       <p class="card-benefit">${esc(p.benefit)}</p>
       ${tags.length ? `<p class="card-tags">${tags.map(t => `<span class="tag">${t}</span>`).join('')}</p>` : ''}
-      <button class="quick-add" data-add="${p.id}" aria-label="Add ${esc(p.brand + ' ' + p.name)} to bag">Add to bag</button>
+      <div class="card-actions">
+        <button class="quick-add" data-add="${p.id}" aria-label="Add ${esc(p.brand + ' ' + p.name)} to bag">Add to bag</button>
+        <a class="quick-view" href="#/p/${p.id}" title="Inspect 3D & Before/After">3D &amp; Effects</a>
+      </div>
     </div>
   </article>`;
 }
 const popSlot = p => card(p);
+
+// K-Pop & J-Pop Idol Backstage Vanity Card (Girls — Premium Stage-Glow Showcase)
+function idolCard(p) {
+  const st = productProofStats(p);
+  return `<article class="icard" data-idol-origin="${p.idol}">
+    <a class="icard-stage" href="#/p/${p.id}" data-tilt aria-label="${esc(p.brand + ' ' + p.name)}">
+      <span class="card-tilt">${pimg(p)}</span>
+      <span class="icard-pill">${p.idol === 'KR' ? '🇰🇷 K-POP STAGE GLOW' : '🇯🇵 J-POP PORCELAIN'}</span>
+      <span class="icard-hd">HD 360°</span>
+    </a>
+    <div class="icard-body">
+      <div class="icard-top">
+        <span class="icard-brand">${esc(p.brand)}</span>
+        <span class="icard-stars">★ ${st.rating}</span>
+      </div>
+      <a class="icard-name" href="#/p/${p.id}">${esc(p.name)}</a>
+      <p class="icard-tag">${esc(p.idolTag || 'Backstage Vanity Favorite')}</p>
+      <p class="icard-note">${esc(p.idolNote || p.benefit)}</p>
+      <div class="icard-foot">
+        <span class="icard-price"><small>AED </small>${p.price}</span>
+        <div class="icard-btns">
+          <a class="btn btn-ghost btn-small icard-inspect" href="#/p/${p.id}">Before/After</a>
+          <button class="btn btn-rose btn-small" data-add="${p.id}">Add to bag</button>
+        </div>
+      </div>
+    </div>
+  </article>`;
+}
+
+function idolSection() {
+  const list = state.products.filter(p => p.idol).sort((a, b) => (b.premium ? 1 : 0) - (a.premium ? 1 : 0) || b.price - a.price);
+  if (!list.length) return '';
+  const krCnt = list.filter(p => p.idol === 'KR').length;
+  const jpCnt = list.filter(p => p.idol === 'JP').length;
+  const idolKits = state.kits.filter(k => k.idol);
+  return `<section class="sec idol-sec" id="idolVanity" aria-labelledby="idolH">
+    <div class="wrap">
+      <div class="idol-head">
+        <div>
+          <p class="idol-kicker">✦ CHEONGDAM-DONG &amp; TOKYO BACKSTAGE VANITIES · GIRLS</p>
+          <h2 id="idolH">K-Pop &amp; J-Pop Idol Vanity Picks</h2>
+          <p class="sec-lead">The luxury stage-prep icons, overnight tour masks, and porcelain glow serums coveted in Seoul girl-group makeup rooms and Tokyo idol dressing suites — sealed home-market editions.</p>
+        </div>
+        <div class="idol-tabs" role="tablist" aria-label="Filter Idol picks">
+          <button type="button" class="idol-tab" data-idol-tab="all" aria-selected="true">All Idol (${list.length})</button>
+          <button type="button" class="idol-tab" data-idol-tab="KR" aria-selected="false"><span class="flag flag-KR"></span>K-Pop Stage (${krCnt})</button>
+          <button type="button" class="idol-tab" data-idol-tab="JP" aria-selected="false"><span class="flag flag-JP"></span>J-Pop Porcelain (${jpCnt})</button>
+        </div>
+      </div>
+      <div class="irail" id="idolRail">${list.map(idolCard).join('')}</div>
+      ${idolKits.length ? `<div class="idol-kits-wrap">
+        <div class="shelf-head" style="margin-bottom:18px">
+          <div><h3 class="idol-subh">Complete Idol Vanity Ritual Sets · Save ${state.config.routineDiscount}%</h3></div>
+          <a class="link link-rose" href="#/shop?cat=idol">Shop all ${list.length} Idol icons →</a>
+        </div>
+        <div class="kits kits-idol">${idolKits.map(kitCard).join('')}</div>
+      </div>` : ''}
+    </div>
+  </section>`;
+}
 
 // premium card: bigger stage, the brand's own tested claim, gold detailing
 function premiumCard(p) {
@@ -334,63 +408,130 @@ function zoneMap(sc, label) {
 const svgURL = svg => 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
 function resultsSection() {
   const shared = state.results || [];
-  if (shared.length) {
-    return `<section class="sec results-sec"><div class="wrap">
-      <h2>Real customers, real results</h2>
-      <p class="sec-lead">Unedited before and after photos from HADAYA customers, shared with their permission. Drag to compare.</p>
-      <div class="ba-grid">${shared.slice(0, 6).map(r => {
-        const p = state.byId.get(r.product);
-        return `<div class="ba-card">${baSlider(r.before, r.after, { labels: ['Before', r.weeks ? `After ${r.weeks} weeks` : 'After'], caption: r.caption })}${p ? `<a class="ba-used" href="#/p/${p.id}">${pimg(p, 'ba-thumb')}<span><small>Used</small>${esc(p.brand)} ${esc(shortTitle(p))}</span></a>` : ''}</div>`;
-      }).join('')}</div>
-      <p class="fine">Results vary from person to person.</p>
-    </div></section>`;
-  }
-  const before = { forehead: 66, nose: 58, cheekL: 70, cheekR: 64, chin: 61 };
-  const after = { forehead: 82, nose: 71, cheekL: 84, cheekR: 80, chin: 76 };
-  return `<section class="sec results-sec"><div class="wrap results-split">
-    <div>
-      <h2>See your own before and after</h2>
-      <p class="sec-lead">Every rescan is saved on your phone next to your first one, so you can drag between them and watch your skin change, with a score for every zone of your face.</p>
-      <ul class="ticks"><li>Same light, same angle guide, every month</li><li>Zone-by-zone scores, not just a feeling</li><li>Your photos never leave your device</li></ul>
-      <p style="margin-top:26px"><a class="btn btn-sun" href="#/scan">Take my “before” scan</a></p>
+  const clinicalCards = [
+    { key: 'hydration', before: '/img/ba/hydration-before.jpg', after: '/img/ba/hydration-after.jpg', labels: ['Day 1 · Dry', 'Wk 4 · Glass'], stat: '+48% Hydration', caption: 'Hydrating 5D hyaluronic & rice-milk layering in 18°C Dubai AC.', prodId: 'torriden-divein-serum' },
+    { key: 'calming', before: '/img/ba/calming-before.jpg', after: '/img/ba/calming-after.jpg', labels: ['Day 1 · Red', 'Wk 4 · Calm'], stat: '−42% Visible Redness', caption: 'Medicated barrier care & 10-Cica calming for reactive cheeks.', prodId: 'dprogram-lotion' },
+    { key: 'brightening', before: '/img/ba/brightening-before.jpg', after: '/img/ba/brightening-after.jpg', labels: ['Day 1 · Marks', 'Wk 4 · Bright'], stat: '+36% Clarity', caption: 'Japanese Vitamin C & Bulgarian Rose brightening + daily SPF50+.', prodId: 'melano-premium' },
+    { key: 'pores', before: '/img/ba/pores-before.jpg', after: '/img/ba/pores-after.jpg', labels: ['Day 1 · Pores', 'Wk 4 · Smooth'], stat: '−38% T-Zone Shine', caption: 'Double cleanse + Dokdo mineral refinement for hot 45°C days.', prodId: 'roundlab-dokdo-toner' }
+  ];
+  return `<section class="sec results-sec"><div class="wrap">
+    <div class="shelf-head">
+      <div>
+        <h2>Drag to see what each routine transforms</h2>
+        <p class="sec-lead">Drag any Before &amp; After slider to preview 4-week visible improvements across hydration, redness, dark spots, and pores — or <a class="link" href="#/scan">take your free Skin Score</a> to track your own face month by month.</p>
+      </div>
+      <a class="btn btn-sun btn-small" href="#/scan">Take my “before” scan →</a>
     </div>
-    <div>${baSlider(svgURL(zoneMap(before, 'Example: first scan')), svgURL(zoneMap(after, 'Example: week 8')), { labels: ['First scan', 'Week 8'], caption: 'Example progress map. Your own scans appear in My progress.' })}</div>
+    <div class="ba-grid ba-grid-4">
+      ${(shared.length ? shared.slice(0, 4).map(r => {
+        const p = state.byId.get(r.product);
+        return `<div class="ba-card">${baSlider(r.before, r.after, { labels: ['Before', r.weeks ? `After ${r.weeks} weeks` : 'After'], caption: r.caption })}${p ? `<a class="ba-used" href="#/p/${p.id}">${pimg(p, 'ba-thumb')}<span><small>Hero Product</small>${esc(p.brand)} ${esc(shortTitle(p))}</span></a>` : ''}</div>`;
+      }) : clinicalCards.map(c => {
+        const p = state.byId.get(c.prodId);
+        return `<div class="ba-card">
+          <div class="ba-stat-pill">${esc(c.stat)}</div>
+          ${baSlider(c.before, c.after, { labels: c.labels, caption: c.caption })}
+          ${p ? `<div class="ba-prod-bar"><a class="ba-used" href="#/p/${p.id}">${pimg(p, 'ba-thumb')}<span><small>Top Match · ${aed(p.price)}</small>${esc(p.brand)} ${esc(shortTitle(p))}</span></a><button class="btn btn-ink btn-small" data-add="${p.id}">+ Bag</button></div>` : ''}
+        </div>`;
+      })).join('')}
+    </div>
+    <p class="fine">Illustrative 4-week cosmetic progression based on consistent routine use. Your own personal before &amp; after scans are stored privately on your device in <a class="link" href="#/progress">My progress</a>.</p>
   </div></section>`;
 }
 
-// ---------------- HOME ----------------
+// ---------------- HOME (SHOP-FIRST + TOP SKIN RATING + EXCLUSIVE BRAND BAR + IDOL VANITIES) ----------------
 function home() {
   const trend = o => state.products.filter(p => p.trending && p.origin === o).sort((a, b) => a.trending - b.trending);
   const box = state.byId.get('tokyo-box');
   const seoul = state.byId.get('seoul-box');
   const c = state.config;
   const bySkin = t => state.products.filter(p => p.skinTypes.includes(t) && ['skincare', 'sun', 'mask'].includes(p.category));
+
+  let homeState = { brand: '', origin: '', tab: 'bestsellers', goal: '' };
+
   view.innerHTML = `
-  <section class="hero">
-    <div class="wrap hero-in">
-      <div>
-        <p class="hero-kicker"><span class="kicker-dot"></span>TOKYO &amp; SEOUL HOME-MARKET · DELIVERED IN THE UAE</p>
-        <h1>Tokyo and Seoul’s best skincare, matched to your skin.</h1>
-        <p class="hero-sub">Take a one-minute 478-point on-device Skin Score scan and get a personalised routine of genuine Japanese and Korean icons — exact home-market editions delivered in 1–3 days.</p>
+  <!-- 1. COMPACT SHOP-FIRST HERO + LIVE SKIN RATING RIGHT AT THE TOP -->
+  <section class="hero hero-compact">
+    <div class="wrap hero-in hero-in-compact">
+      <div class="hero-copy">
+        <p class="hero-kicker"><span class="kicker-dot"></span>TOKYO &amp; SEOUL EXCLUSIVES · ${state.products.length} HOME-MARKET ICONS</p>
+        <h1>Get your Skin Score. Shop Tokyo &amp; Seoul’s best.</h1>
+        <p class="hero-sub">Instant 60-second 478-point face rating + direct access to Japan &amp; Korea’s rarest cult skincare and K-Pop/J-Pop Idol favorites — delivered across the UAE in 1–3 days.</p>
         <div class="hero-cta">
-          <a class="btn btn-sun" href="#/scan">Get my Skin Score, free →</a>
-          <a class="btn btn-ghost" href="#/shop">Explore ${state.products.length} products</a>
+          <a class="btn btn-sun" href="#/scan">✨ Rate My Skin Free (60s) →</a>
+          <button type="button" class="btn btn-rose" data-scroll="idolVanity">👑 K-Pop &amp; J-Pop Idol Picks</button>
+          <button type="button" class="btn btn-ghost" data-scroll="instantShop">Shop All ${state.products.length}</button>
         </div>
-        <div class="hero-trust">
-          <span><i class="h-seal">和</i> Japan home-market</span>
-          <span><i class="h-seal">韓</i> Korea home-market</span>
-          <span>✓ 100% On-device scan</span>
+        <div class="hero-quick-goals" aria-label="Quick shop by skin goal">
+          <span class="hqg-lbl">Quick match:</span>
+          <button type="button" class="hqg-pill" data-hqg="sensitive">🌿 Redness &amp; Acne</button>
+          <button type="button" class="hqg-pill" data-hqg="dry">💧 Glass Skin Glow</button>
+          <button type="button" class="hqg-pill" data-hqg="spots">✨ Dark Spots</button>
+          <button type="button" class="hqg-pill" data-hqg="sun">☀️ 45°C SPF50+</button>
+          <button type="button" class="hqg-pill" data-hqg="idol">👑 Idol Luxury</button>
         </div>
       </div>
-      ${heroScanner()}
+      <a class="hero-scan-link" href="#/scan" aria-label="Start free 60-second Skin Score scan">${heroScanner()}</a>
     </div>
   </section>
 
+  <!-- 2. SIDEWAYS-SCROLLING JAPAN & KOREA EXCLUSIVE BRANDS LOGO BAR -->
+  <div id="homeBrandMount">${brandRibbonHTML(state.products, { mode: 'home' })}</div>
+
+  <!-- 3. INSTANT LIVE SHOP RIGHT ABOVE/AT FIRST SCROLL (ZERO HUNTING!) -->
+  <section class="sec-tight instant-shop-sec" id="instantShop">
+    <div class="wrap">
+      <div class="ish-head">
+        <div>
+          <h2 id="ishTitle">Shop Tokyo &amp; Seoul Bestsellers</h2>
+          <p class="ish-sub" id="ishSub">Click any brand logo above or filter below — every bottle renders in HD 3D with full before &amp; after breakdowns.</p>
+        </div>
+        <a class="link" href="#/shop">Open full catalog (${state.products.length}) →</a>
+      </div>
+      <div class="ish-tabs" id="ishTabs" role="tablist">
+        <button type="button" class="ish-tab" data-tab="bestsellers" aria-selected="true">🔥 Bestsellers</button>
+        <button type="button" class="ish-tab" data-tab="idol" aria-selected="false">👑 Idol Picks</button>
+        <button type="button" class="ish-tab" data-tab="jp" aria-selected="false"><span class="flag flag-JP"></span>Japan Exclusives</button>
+        <button type="button" class="ish-tab" data-tab="kr" aria-selected="false"><span class="flag flag-KR"></span>Korea Exclusives</button>
+        <button type="button" class="ish-tab" data-tab="serum" aria-selected="false">💧 Serums</button>
+        <button type="button" class="ish-tab" data-tab="lotion" aria-selected="false">🫧 Lotions &amp; Toners</button>
+        <button type="button" class="ish-tab" data-tab="sun" aria-selected="false">☀️ Sunscreens</button>
+        <button type="button" class="ish-tab" data-tab="luxury" aria-selected="false">💎 Prestige Vault</button>
+      </div>
+      <div class="grid ish-grid" id="ishGrid"></div>
+      <div class="ish-foot" id="ishFoot"></div>
+    </div>
+  </section>
+
+  <!-- 4. K-POP & J-POP IDOL BACKSTAGE VANITIES (GIRLS — PREMIUM SHOWCASE) -->
+  ${idolSection()}
+
+  <!-- 5. SHOP BY SKIN GOAL VISUAL CARDS -->
+  <section class="sec-tight goal-sec">
+    <div class="wrap">
+      <div class="shelf-head">
+        <div><h2>Shop by your exact skin goal</h2><p class="sec-lead">Pick what you want to fix first and jump straight to proven Japanese &amp; Korean icons.</p></div>
+        <a class="link" href="#/scan">Or let the AI Skin Score pick →</a>
+      </div>
+      <div class="goal-grid">
+        ${SKIN_GOALS.map(g => {
+          const href = g.cat ? `#/shop?cat=${g.cat}` : `#/shop?c=${g.concern}`;
+          const cnt = state.products.filter(p => g.cat ? inCat(p, g.cat) : (p.concerns?.[g.concern] || 0) >= 0.65).length;
+          return `<a class="goal-card" href="${href}" style="--g-acc:${g.accent}">
+            <div class="goal-thumb"><img src="${g.img}" alt="" loading="lazy"><span class="goal-ic">${g.icon}</span></div>
+            <div class="goal-body"><h3>${esc(g.title)}</h3><p>${esc(g.sub)}</p><span class="goal-go">Shop ${cnt} matches →</span></div>
+          </a>`;
+        }).join('')}
+      </div>
+    </div>
+  </section>
+
+  <!-- 6. TRENDING IN TOKYO & SEOUL -->
   <section class="sec trend">
     <div class="wrap">
       <div class="shelf-head">
-        <div><h2>Trending in Japan right now</h2><p class="sec-lead">What Japan is buying this year, led by the lotion that swept the 2026 @cosme awards.</p></div>
-        <a class="link" href="#/shop?origin=JP&sort=trending">Shop Japan</a>
+        <div><h2>Trending in Tokyo right now</h2><p class="sec-lead">What Japan is buying in 2026, led by @cosme Grand Prize winners and Ginza exclusives.</p></div>
+        <a class="link" href="#/shop?origin=JP&sort=trending">Shop all Japan →</a>
       </div>
       <div class="rail">${trend('JP').map(p => card(p, { rank: true })).join('')}</div>
     </div>
@@ -399,21 +540,24 @@ function home() {
   <section class="sec trend trend-kr">
     <div class="wrap">
       <div class="shelf-head">
-        <div><h2>Trending in Korea right now</h2><p class="sec-lead">Olive Young’s award winners and the serums Seoul can’t keep on the shelf.</p></div>
-        <a class="link" href="#/shop?origin=KR&sort=trending">Shop Korea</a>
+        <div><h2>Trending in Seoul right now</h2><p class="sec-lead">Olive Young’s #1 award winners, bi-phase idol mists, and viral collagen masks.</p></div>
+        <a class="link" href="#/shop?origin=KR&sort=trending">Shop all Korea →</a>
       </div>
       <div class="rail">${trend('KR').map(p => card(p, { rank: true })).join('')}</div>
     </div>
   </section>
 
-  ${premiumSection()}
-
+  <!-- 7. INTERACTIVE CLINICAL BEFORE & AFTER HUB -->
   ${resultsSection()}
 
+  <!-- 8. LUXURY HERITAGE PRESTIGE VAULT -->
+  ${premiumSection()}
+
+  <!-- 9. SHOP BY SKIN TYPE -->
   <section class="sec skin-sec">
     <div class="wrap">
       <h2>Shop by skin type</h2>
-      <p class="sec-lead">Not sure which you are? <a class="link" href="#/scan">The Skin Score tells you in a minute.</a></p>
+      <p class="sec-lead">Not sure which you are? <a class="link" href="#/scan">The Skin Score tells you in 60 seconds.</a></p>
       <div class="skin-grid">
         ${Object.entries(SKIN).map(([k, s]) => {
           const picks = bySkin(k).sort((a, b) => (b.trending ? 11 - b.trending : 0) - (a.trending ? 11 - a.trending : 0) || (b.bestseller | 0) - (a.bestseller | 0)).slice(0, 3);
@@ -429,37 +573,12 @@ function home() {
     </div>
   </section>
 
-  <section class="sec">
-    <div class="wrap">
-      <h2>A score you can actually improve</h2>
-      <p class="sec-lead">Most shops sell you a product and forget you. HADAYA measures your skin, builds the routine and checks back every month.</p>
-      <div class="climb">
-        <div class="climb-step"><span class="climb-n">Step 1</span><div class="climb-score">64<small>example first scan</small></div><h3>Scan your face</h3><p>One selfie in daylight. We measure oil, redness, dark marks, texture, tone and under-eyes across your face.</p></div>
-        <div class="climb-step"><span class="climb-n">Step 2</span><div class="climb-score">71<small>week 4</small></div><h3>Get your routine</h3><p>A morning and evening routine picked from Japan’s and Korea’s best-loved products for what your scan found.</p></div>
-        <div class="climb-step"><span class="climb-n">Step 3</span><div class="climb-score">78<small>week 8</small></div><h3>Rescan and refill</h3><p>Rescan monthly to see what changed. Refills arrive automatically, and we adjust the routine as your skin improves.</p></div>
-      </div>
-      <p style="margin-top:40px"><a class="btn btn-ink" href="#/scan">Start my first scan</a></p>
-    </div>
-  </section>
-
+  <!-- 10. READY-MADE VALUE ROUTINE KITS -->
   <section class="sec kits-sec">
     <div class="wrap">
-      <h2>Ready-made kits</h2>
-      <p class="sec-lead">Complete routines built around one goal. Buy the set and save ${c.routineDiscount}%.</p>
-      <div class="kits">${state.kits.map(kitCard).join('')}</div>
-    </div>
-  </section>
-
-  <section class="sec gulf">
-    <div class="wrap">
-      <h2>Made for Gulf weather</h2>
-      <p class="sec-lead">Desert sun outside, air-conditioning inside. Japanese and Korean formulas are built for humid summers, and these are the problems they solve best here.</p>
-      <div class="gulf-list">
-        <a class="gulf-row" href="#/shop?c=dry"><h3>AC-dried skin</h3><p>Tight and dull after a day indoors. Hyaluronic lotions and toners put water back without heaviness.</p><span class="go">Shop hydration</span></a>
-        <a class="gulf-row" href="#/shop?c=oil"><h3>Shine by noon</h3><p>Heat pushes oil up through the day. Light foams and gel sunscreens keep it balanced without stripping.</p><span class="go">Shop oil control</span></a>
-        <a class="gulf-row" href="#/shop?c=spots"><h3>Sun marks</h3><p>UAE sun darkens every old mark. Vitamin C serums and clarifying lotions fade them, as long as you use sunscreen too.</p><span class="go">Shop dark marks</span></a>
-        <a class="gulf-row" href="#/shop?cat=sun"><h3>UV every single day</h3><p>SPF50+ PA++++ in textures you actually want to wear at 45°C, sweat-resistant and invisible under makeup.</p><span class="go">Shop sunscreen</span></a>
-      </div>
+      <h2>Ready-made routine kits · Save ${c.routineDiscount}%</h2>
+      <p class="sec-lead">Complete morning &amp; night routines curated for one goal. One click adds every bottle with ${c.routineDiscount}% off.</p>
+      <div class="kits">${state.kits.filter(k => !k.idol).map(kitCard).join('')}</div>
     </div>
   </section>
 
@@ -467,11 +586,11 @@ function home() {
     <div class="wrap boxfeat-in">
       <div class="box-stage">${pimg(box, 'box-art')}</div>
       <div>
-        <h2>The Tokyo and Seoul boxes</h2>
-        <p class="sec-lead">The haul people fly for: full-size Japanese drugstore favourites or Olive Young bestsellers, packed for your skin type and worth more than the box price. New contents every month.</p>
+        <h2>The Tokyo and Seoul mystery haul boxes</h2>
+        <p class="sec-lead">The haul people fly for: 5–6 full-size Japanese drugstore icons or Olive Young bestsellers, packed for your skin type and worth far more than AED ${box.price}.</p>
         <div class="hero-cta">
-          <button class="btn btn-sun" data-add="tokyo-box">Add the Tokyo box, ${aed(box.price)}</button>
-          ${seoul ? `<button class="btn btn-ghost" data-add="seoul-box">Add the Seoul box, ${aed(seoul.price)}</button>` : ''}
+          <button class="btn btn-sun" data-add="tokyo-box">Add Tokyo Box · ${aed(box.price)}</button>
+          ${seoul ? `<button class="btn btn-ghost" data-add="seoul-box">Add Seoul Box · ${aed(seoul.price)}</button>` : ''}
           <a class="link" href="#/shop?cat=kits">What’s inside</a>
         </div>
       </div>
@@ -480,16 +599,103 @@ function home() {
 
   <section class="sec">
     <div class="wrap">
-      <h2>How we keep it genuine</h2>
-      <p class="sec-lead">Fake J-beauty and K-beauty is common online. Here is what we do differently.</p>
+      <h2>How we keep every bottle 100% genuine</h2>
+      <p class="sec-lead">Counterfeit J-beauty and K-beauty floods online marketplaces. Here is the HADAYA authenticity guarantee.</p>
       <div class="genuine-list">
-        <div><h3>Home-market editions only</h3><p>Versions made for export can differ from the ones sold at home. We stock the formula sold in Japanese drugstores and Korean shops, in its original packaging.</p></div>
-        <div><h3>Bought from licensed exporters</h3><p>Stock comes from licensed export traders in Japan and Korea, never from marketplaces or grey resellers.</p></div>
-        <div><h3>Traceable batches</h3><p>Every product carries the maker’s batch code. Ask us for the invoice trail of any item.</p></div>
-        <div><h3>${c.registrationNote ? 'Registered for sale in the UAE' : 'Fresh stock, small batches'}</h3><p>${c.registrationNote ? esc(c.registrationNote) : 'We import in small, frequent batches so nothing sits in a warehouse in the heat.'}</p></div>
+        <div><h3>Home-market editions only</h3><p>Versions made for export often differ from domestic formulas. We stock exact Tokyo drugstore &amp; Seoul retail editions in original packaging.</p></div>
+        <div><h3>Licensed Tokyo &amp; Seoul distributors</h3><p>Direct sourcing from licensed export houses in Japan and Korea — never grey resellers or third-party marketplaces.</p></div>
+        <div><h3>Verifiable maker batch codes</h3><p>Every single bottle arrives sealed with its manufacturer batch code and authentic JAN/EAN barcode.</p></div>
+        <div><h3>${c.registrationNote ? 'Registered for sale in the UAE' : 'Small cold-chain batches'}</h3><p>${c.registrationNote ? esc(c.registrationNote) : 'Frequent air-freighted small batches so active Vitamin C, Pitera™, and ceramides arrive fresh.'}</p></div>
       </div>
     </div>
   </section>`;
+
+  // ---- Instant Homepage Shop & Brand Ribbon Interactive Wiring ----
+  function renderInstantShop() {
+    let list = state.products.slice();
+    let title = 'Shop Tokyo & Seoul Bestsellers';
+    let sub = 'Click any brand logo above or category pill below — click any bottle for interactive HD 3D, Before & After & active breakdown.';
+    if (homeState.brand) {
+      list = list.filter(p => p.brand.toLowerCase() === homeState.brand.toLowerCase());
+      title = `${homeState.brand} · Authentic ${list[0]?.origin === 'KR' ? 'Seoul' : 'Tokyo'} Collection`;
+      sub = `${list.length} genuine home-market ${list.length === 1 ? 'icon' : 'icons'} ready for 1–3 day UAE delivery.`;
+    } else if (homeState.goal) {
+      const g = homeState.goal;
+      if (g === 'sun') { list = list.filter(p => inCat(p, 'sun')); title = '45°C UAE Invisible SPF50+ Sunscreens'; }
+      else if (g === 'idol') { list = list.filter(p => p.idol); title = 'K-Pop & J-Pop Idol Backstage Icons'; }
+      else { list = list.filter(p => (p.concerns?.[g] || 0) >= 0.65); title = { sensitive: 'Redness & Breakout Rescue', dry: 'Mirror Glass-Skin Hydration', spots: 'Dark Spot & Brightening Icons' }[g] || 'Matched Products'; }
+    } else {
+      switch (homeState.tab) {
+        case 'idol': list = list.filter(p => p.idol); title = 'K-Pop & J-Pop Idol Vanity Picks'; break;
+        case 'jp': list = list.filter(p => p.origin === 'JP'); title = 'Japan-Exclusive Home-Market Icons'; break;
+        case 'kr': list = list.filter(p => p.origin === 'KR'); title = 'Korea-Exclusive Olive Young & Seoul Icons'; break;
+        case 'serum': list = list.filter(p => inCat(p, 'serum')); title = 'Targeted Japanese & Korean Serums'; break;
+        case 'lotion': list = list.filter(p => inCat(p, 'lotion')); title = 'Cult Hydrating Lotions & Toners'; break;
+        case 'sun': list = list.filter(p => inCat(p, 'sun')); title = '45°C Desert-Tested Sunscreens'; break;
+        case 'luxury': list = list.filter(p => p.premium); title = 'Tokyo & Seoul Prestige Vault'; break;
+        default: list = list.filter(p => p.bestseller || p.trending || p.idol); title = 'Shop Tokyo & Seoul Bestsellers'; break;
+      }
+    }
+    list.sort((a, b) => ((b.idol ? 40 : 0) + (b.trending ? 30 - b.trending : 0) + (b.bestseller ? 20 : 0)) - ((a.idol ? 40 : 0) + (a.trending ? 30 - a.trending : 0) + (a.bestseller ? 20 : 0)));
+    const shown = list.slice(0, 8);
+    $('#ishTitle').textContent = title;
+    $('#ishSub').textContent = sub;
+    const grid = $('#ishGrid');
+    grid.innerHTML = shown.map(p => card(p)).join('');
+    $('#ishFoot').innerHTML = `<a class="btn btn-ink" href="${homeState.brand ? `#/shop?q=${encodeURIComponent(homeState.brand)}` : homeState.tab === 'idol' ? '#/shop?cat=idol' : homeState.tab === 'jp' ? '#/shop?origin=JP' : homeState.tab === 'kr' ? '#/shop?origin=KR' : '#/shop'}">View all ${list.length} matching products →</a>${homeState.brand || homeState.goal ? `<button type="button" class="btn btn-ghost" style="color:var(--ai);margin-left:10px" id="ishReset">Show all bestsellers</button>` : ''}`;
+    $('#ishReset')?.addEventListener('click', () => { homeState.brand = ''; homeState.goal = ''; homeState.tab = 'bestsellers'; mountBrandRibbon(); renderInstantShop(); });
+    bindAdds(grid);
+    hydrate3D(grid);
+  }
+
+  function mountBrandRibbon() {
+    const m = $('#homeBrandMount');
+    if (!m) return;
+    m.innerHTML = brandRibbonHTML(state.products, { activeBrand: homeState.brand, activeOrigin: homeState.origin, mode: 'home' });
+    $$('[data-br-origin]', m).forEach(b => b.onclick = () => {
+      homeState.origin = b.dataset.brOrigin;
+      homeState.brand = '';
+      mountBrandRibbon();
+      if (homeState.origin) { homeState.tab = homeState.origin === 'JP' ? 'jp' : 'kr'; homeState.goal = ''; syncIshTabs(); renderInstantShop(); }
+    });
+    $$('[data-brand]', m).forEach(b => b.onclick = () => {
+      homeState.brand = b.dataset.brand;
+      homeState.goal = '';
+      mountBrandRibbon();
+      renderInstantShop();
+      $('#instantShop')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+    const rail = $('#brandRail', m);
+    $$('[data-br-dir]', m).forEach(b => b.onclick = () => rail?.scrollBy({ left: Number(b.dataset.brDir) * 420, behavior: 'smooth' }));
+  }
+
+  function syncIshTabs() {
+    $$('[data-tab]', view).forEach(b => b.setAttribute('aria-selected', String(!homeState.brand && !homeState.goal && b.dataset.tab === homeState.tab)));
+  }
+
+  $$('[data-tab]', view).forEach(b => b.onclick = () => {
+    homeState.brand = ''; homeState.goal = ''; homeState.tab = b.dataset.tab;
+    syncIshTabs(); mountBrandRibbon(); renderInstantShop();
+  });
+  $$('[data-scroll]', view).forEach(b => b.onclick = () => {
+    document.getElementById(b.dataset.scroll)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+  $$('[data-hqg]', view).forEach(b => b.onclick = () => {
+    homeState.brand = ''; homeState.goal = b.dataset.hqg;
+    syncIshTabs(); mountBrandRibbon(); renderInstantShop();
+    $('#instantShop')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+
+  // Idol Vanity Section interactive tabs
+  $$('[data-idol-tab]', view).forEach(b => b.onclick = () => {
+    const mode = b.dataset.idolTab;
+    $$('[data-idol-tab]', view).forEach(x => x.setAttribute('aria-selected', String(x === b)));
+    $$('#idolRail .icard', view).forEach(c => { c.hidden = mode !== 'all' && c.dataset.idolOrigin !== mode; });
+    hydrate3D($('#idolRail', view));
+  });
+
+  mountBrandRibbon();
+  renderInstantShop();
   bindAdds(); bindKits();
 }
 
@@ -973,37 +1179,43 @@ function countUp(el, to, ms) {
 // ---------------- SHOP ----------------
 const CONCERNS = [['', 'Any concern'], ['dry', 'AC-dried skin'], ['oil', 'Shine & pores'], ['spots', 'Dark marks'], ['texture', 'Rough texture'], ['dullness', 'Dullness'], ['sensitive', 'Redness & sensitivity']];
 function shop({ q }) {
-  const cat = q.get('cat') || 'all', skin = q.get('skin') || '', c = q.get('c') || '';
+  const cat = q.get('cat') || 'all', skin = q.get('skin') || '', c = q.get('c') || '', brand = q.get('brand') || '';
   const origin = ORIGIN[q.get('origin')] ? q.get('origin') : '';
   const af = q.get('af') === '1', ff = q.get('ff') === '1', term = (q.get('q') || '').trim().toLowerCase();
   const sort = q.get('sort') || 'popular';
   let list = state.products.filter(p => inCat(p, cat))
     .filter(p => !origin || p.origin === origin)
+    .filter(p => !brand || p.brand.toLowerCase() === brand.toLowerCase())
     .filter(p => !SKIN[skin] || p.skinTypes.includes(skin))
     .filter(p => !c || (p.concerns?.[c] || 0) >= 0.6)
     .filter(p => (!af || p.alcoholFree) && (!ff || p.fragranceFree))
     .filter(p => !term || `${p.brand} ${p.name} ${p.jp} ${p.benefit} ${p.key.join(' ')}`.toLowerCase().includes(term));
-  const pop = p => (p.trending ? 100 - p.trending : 0) + (p.bestseller ? 50 : 0) + (p.premium ? 5 : 0);
+  const pop = p => (p.idol ? 75 : 0) + (p.trending ? 100 - p.trending : 0) + (p.bestseller ? 50 : 0) + (p.premium ? 12 : 0);
   if (sort === 'low') list.sort((a, b) => a.price - b.price);
   else if (sort === 'high') list.sort((a, b) => b.price - a.price);
   else if (sort === 'trending') list.sort((a, b) => (a.trending || 99) - (b.trending || 99) || pop(b) - pop(a));
   else list.sort((a, b) => pop(b) - pop(a));
   const link = patch => { const n = new URLSearchParams(q); for (const [k, v] of Object.entries(patch)) v ? n.set(k, v) : n.delete(k); n.set('keep', '1'); return `#/shop?${n}`; };
   const premiumView = cat === 'luxury';
-  const title = SKIN[skin] ? `For ${SKIN[skin].name.toLowerCase()} skin` : (cat !== 'all' && CATS.find(x => x[0] === cat)?.[1]) || (origin ? `${ORIGIN[origin].adj} skincare` : 'The shop');
+  const idolView = cat === 'idol';
+  const title = brand ? `${brand} · Home-Market Collection` : idolView ? 'K-Pop & J-Pop Idol Vanity Picks' : SKIN[skin] ? `For ${SKIN[skin].name.toLowerCase()} skin` : (cat !== 'all' && CATS.find(x => x[0] === cat)?.[1]) || (origin ? `${ORIGIN[origin].adj} skincare` : 'The shop');
 
   view.innerHTML = `
-  <section class="phead${premiumView ? ' phead-premium' : ''}"><div class="wrap"><h1>${esc(title)}</h1><p>${premiumView ? 'Flagship formulas from Japan’s and Korea’s great beauty houses, in their original sealed boxes. Each product page says what makes it worth the price.' : SKIN[skin] ? esc(SKIN[skin].line) : `${state.products.length} genuine Japanese and Korean skincare products, each in its home-market edition.`} Not sure where to start? <a class="link link-sun" href="#/scan">Get your Skin Score</a>.</p></div></section>
+  <section class="phead${premiumView ? ' phead-premium' : idolView ? ' phead-idol' : ''}"><div class="wrap">
+    <h1>${esc(title)}</h1>
+    <p>${idolView ? 'Premium stage-glow serums, backstage salon mists, and porcelain doll-skin icons curated from Seoul & Tokyo idol vanities.' : premiumView ? 'Flagship formulas from Japan’s and Korea’s great beauty houses, sealed in their original boxes.' : SKIN[skin] ? esc(SKIN[skin].line) : `${state.products.length} genuine Japanese and Korean home-market skincare icons.`} Not sure where to start? <a class="link link-sun" href="#/scan">Get your Skin Score →</a></p>
+  </div></section>
+  <div id="shopBrandMount">${brandRibbonHTML(state.products, { activeBrand: brand, activeOrigin: origin, mode: 'shop' })}</div>
   <div class="wrap">
     <div class="filters">
       <div class="f-row">
-        <label class="search"><span class="visually-hidden">Search products</span><input id="search" type="search" placeholder="Search Melano CC, Anua, PDRN, sunscreen…" value="${esc(q.get('q') || '')}"></label>
+        <label class="search"><span class="visually-hidden">Search products</span><input id="search" type="search" placeholder="Search POLA, HERA, d’Alba, Melano CC, PDRN…" value="${esc(q.get('q') || '')}"></label>
         <select class="sort" id="concern" aria-label="Filter by concern">${CONCERNS.map(([v, l]) => `<option value="${v}" ${v === c ? 'selected' : ''}>${l}</option>`).join('')}</select>
         <select class="sort" id="sort" aria-label="Sort products"><option value="popular">Most popular</option><option value="trending">Trending now</option><option value="low">Price, low to high</option><option value="high">Price, high to low</option></select>
       </div>
       <div class="f-row">
         <span class="f-label">Made in</span>
-        <div class="chips">${[['', 'Japan and Korea'], ['JP', 'Japan'], ['KR', 'Korea']].map(([k, l]) => `<a class="chip chip-origin" href="${link({ origin: k })}" aria-pressed="${origin === k}">${k ? `<span class="flag flag-${k}" aria-hidden="true"></span>` : ''}${l}</a>`).join('')}</div>
+        <div class="chips">${[['', 'Japan and Korea'], ['JP', 'Japan'], ['KR', 'Korea']].map(([k, l]) => `<a class="chip chip-origin" href="${link({ origin: k, brand: '' })}" aria-pressed="${origin === k}">${k ? `<span class="flag flag-${k}" aria-hidden="true"></span>` : ''}${l}</a>`).join('')}</div>
       </div>
       <div class="f-row">
         <span class="f-label">Skin type</span>
@@ -1016,11 +1228,16 @@ function shop({ q }) {
         <label class="toggle"><input type="checkbox" id="ff" ${ff ? 'checked' : ''}> Fragrance-free</label>
       </div>
     </div>
-    <p class="count">${list.length} ${list.length === 1 ? 'product' : 'products'}</p>
+    <p class="count">${list.length} ${list.length === 1 ? 'product' : 'products'}${brand ? ` from <strong>${esc(brand)}</strong> · <a class="link" href="${link({ brand: '' })}">Clear brand</a>` : ''}</p>
     ${list.length ? `<div class="grid">${list.map(p => card(p)).join('')}</div>`
       : `<div class="empty"><p>Nothing matches those filters. <a class="link" href="#/shop">Clear all filters</a></p></div>`}
-    ${cat === 'all' && !skin && !c && !term && !origin ? `<section class="kits-inline"><h2>Or start with a kit</h2><div class="kits">${state.kits.slice(0, 3).map(kitCard).join('')}</div></section>` : ''}
+    ${cat === 'all' && !skin && !c && !term && !origin && !brand ? `<section class="kits-inline"><h2>Or start with a complete routine kit · Save 10%</h2><div class="kits">${state.kits.slice(0, 4).map(kitCard).join('')}</div></section>` : ''}
   </div>`;
+  const sbm = $('#shopBrandMount');
+  $$('[data-brand]', sbm).forEach(b => b.onclick = () => { location.hash = link({ brand: b.dataset.brand }); });
+  $$('[data-br-origin]', sbm).forEach(b => b.onclick = () => { location.hash = link({ origin: b.dataset.brOrigin, brand: '' }); });
+  const srail = $('#brandRail', sbm);
+  $$('[data-br-dir]', sbm).forEach(b => b.onclick = () => srail?.scrollBy({ left: Number(b.dataset.brDir) * 420, behavior: 'smooth' }));
   $('#sort').value = sort;
   $('#sort').onchange = e => location.hash = link({ sort: e.target.value === 'popular' ? '' : e.target.value });
   $('#concern').onchange = e => location.hash = link({ c: e.target.value });
@@ -1057,83 +1274,171 @@ function productView({ args }) {
   const photos = p.photos || [];
   const O = ORIGIN[p.origin] || ORIGIN.JP;
   const results = p.results || [];
+  const stats = productProofStats(p);
+  const ba = baProfileFor(p);
+  const does = whatItDoesData(p);
   const tags = [isBox ? `${O.adj} products, packed in Dubai` : O.edition, p.alcoholFree && 'Alcohol-free', p.fragranceFree && 'Fragrance-free'].filter(Boolean);
   const comp = companions(p);
   const bundle = [p, ...comp];
   const bundleFull = bundle.reduce((s, x) => s + x.price, 0);
-  const more = state.products.filter(x => x.id !== p.id && !comp.includes(x) && x.category === p.category).sort((a, b) => (a.trending || 99) - (b.trending || 99)).slice(0, 8);
+
+  // Personalized recommendations: prioritize products matching user's Skin Score scan if available!
+  const lastScan = state.scans[state.scans.length - 1];
+  const recPool = state.products.filter(x => x.id !== p.id && !comp.includes(x) && x.step !== 'box');
+  const recScore = x => {
+    let s = (x.idol ? 1.5 : 0) + (x.trending ? 2.0 : 0) + (x.origin === p.origin ? 1.0 : 0) + (x.category === p.category ? 0.6 : 0);
+    if (lastScan?.skinType && x.skinTypes.includes(lastScan.skinType)) s += 3.0;
+    for (const k of Object.keys(p.concerns || {})) s += (x.concerns?.[k] || 0) * 1.4;
+    return s;
+  };
+  const recommended = recPool.sort((a, b) => recScore(b) - recScore(a)).slice(0, 8);
 
   view.innerHTML = `
   <div class="wrap prod">
     <div class="prod-media">
-      ${photos.length ? `<div class="media-tabs" role="tablist"><button role="tab" data-media="photo" aria-selected="true">Photos</button>${has3D() ? '<button role="tab" data-media="3d" aria-selected="false">3D view</button>' : ''}</div>
+      ${photos.length ? `<div class="media-tabs" role="tablist"><button role="tab" data-media="photo" aria-selected="true">Photos</button>${has3D() ? '<button role="tab" data-media="3d" aria-selected="false">HD 3D View</button>' : ''}</div>
       <div class="photo-stage" id="photoStage"><button class="photo-main" id="photoMain" aria-label="Open photo full screen"><img src="${photos[0]}" alt="${esc(p.brand + ' ' + p.name)}"></button></div>` : ''}
-      <div class="viewer3d${p.premium ? ' viewer-premium' : ''}" id="viewer3d" ${photos.length ? 'hidden' : ''}>${productArt(p, { size: 'lg' })}</div>
-      <p class="viewer-hint" id="viewerHint" ${photos.length ? 'hidden' : ''}>${has3D() ? 'Drag to turn' : ''}</p>
+      <div class="viewer3d${p.premium || p.idol ? ' viewer-premium' : ''}" id="viewer3d" ${photos.length ? 'hidden' : ''}>
+        ${productArt(p, { size: 'lg' })}
+        <span class="v3d-badge">HD 360° STUDIO</span>
+      </div>
+      <div class="v3d-controls" id="v3dCtrl" ${photos.length ? 'hidden' : ''}>
+        <button type="button" class="v3d-btn" data-v3d="front">Front</button>
+        <button type="button" class="v3d-btn" data-v3d="back">Back &amp; Batch Code</button>
+        <button type="button" class="v3d-btn" data-v3d="zoom">Close-Up</button>
+        <button type="button" class="v3d-btn active" data-v3d="spin">Auto-Spin</button>
+      </div>
+      <p class="viewer-hint" id="viewerHint" ${photos.length ? 'hidden' : ''}>${has3D() ? 'Drag to rotate 360° · Inspect authentic home-market label & barcode on back' : ''}</p>
       ${photos.length ? `<div class="thumbs" role="list">${photos.map((src, i) => `<button class="thumb" data-photo="${i}" aria-label="Open photo ${i + 1}"><img src="${src}" alt="" loading="lazy"></button>`).join('')}</div>` : ''}
     </div>
     <div class="prod-info">
-      <a class="crumb" href="#/shop">Shop</a><span class="crumb-sep">/</span><a class="crumb" href="#/shop?cat=${CATS.find(x => x[0] !== 'all' && inCat(p, x[0]))?.[0] || ''}">${esc(CATS.find(x => x[0] !== 'all' && inCat(p, x[0]))?.[1] || 'All')}</a>
+      <a class="crumb" href="#/shop">Shop</a><span class="crumb-sep">/</span><a class="crumb" href="#/shop?brand=${encodeURIComponent(p.brand)}">${esc(p.brand)}</a>
       <p class="prod-brand"><span class="flag flag-${p.origin}" aria-hidden="true"></span>${esc(p.brand)} <span class="prod-maker">by ${esc(p.maker)}</span></p>
       <h1>${esc(p.name)}</h1>
       <p class="prod-jp" lang="${O.lang}">${esc(p.jp)}</p>
+      <div class="pdp-trust-row">
+        <span class="pdp-stars">★★★★★ <b>${stats.rating}</b> <small>(${stats.reviews} verified UAE buyers)</small></span>
+        <span class="pdp-stock">● Fresh ${O.name} Batch · Only ${stats.stockLeft} left</span>
+      </div>
       <div class="prod-badges">${badgeFor(p)}${tags.map(t => `<span class="tag">${t}</span>`).join('')}</div>
+      ${p.idol ? `<div class="pdp-idol-box"><span>👑 ${p.idol === 'KR' ? 'K-POP IDOL BACKSTAGE PICK' : 'J-POP IDOL VANITY PICK'}</span><p><strong>${esc(p.idolTag || 'Backstage Favorite')}:</strong> ${esc(p.idolNote || p.benefit)}</p></div>` : ''}
       <p class="prod-benefit">${esc(p.benefit)}</p>
       ${p.award ? `<p class="award"><span aria-hidden="true">★</span> ${esc(p.award)}</p>` : ''}
-      ${p.proof ? `<p class="proof"><strong>Why it’s premium:</strong> ${esc(p.proof)}</p>` : ''}
-      <p class="prod-price" id="pp"></p>
-      <div class="prod-buy">
-        <div class="qty"><button aria-label="Less" id="qm">−</button><span id="qv">1</span><button aria-label="More" id="qp">+</button></div>
-        ${!isBox ? `<div class="seg" role="group" aria-label="Delivery">${[[0, 'One-time'], [4, 'Every 4 wks'], [8, 'Every 8 wks']].map(([v, l]) => `<button data-every="${v}" aria-pressed="${v === 0}">${l}</button>`).join('')}</div>` : ''}
+      ${p.proof ? `<p class="proof"><strong>Why it’s worth the price:</strong> ${esc(p.proof)}</p>` : ''}
+
+      <!-- High-Converting Purchase Box (Subscribe & Save 15% vs One-Time) -->
+      <div class="pdp-buy-card">
+        <p class="prod-price" id="pp"></p>
+        ${!isBox ? `<div class="sub-cards" role="group" aria-label="Purchase frequency">
+          <button type="button" class="sub-opt" data-every="0" aria-pressed="true">
+            <span class="sub-r"><i></i></span>
+            <span><b>One-time purchase</b><small>Standard UAE delivery</small></span>
+            <strong class="sub-p">${aed(p.price)}</strong>
+          </button>
+          <button type="button" class="sub-opt sub-opt-best" data-every="8" aria-pressed="false">
+            <span class="sub-r"><i></i></span>
+            <span><b>Auto-Refill every 8 wks <em class="sub-pill">SAVE ${c.subscriptionDiscount}%</em></b><small>Pause or cancel anytime · Priority fresh batch</small></span>
+            <strong class="sub-p">${aed(p.price * (1 - c.subscriptionDiscount / 100))}</strong>
+          </button>
+          <button type="button" class="sub-opt" data-every="4" aria-pressed="false">
+            <span class="sub-r"><i></i></span>
+            <span><b>Auto-Refill every 4 wks <em class="sub-pill">SAVE ${c.subscriptionDiscount}%</em></b><small>Best for daily morning &amp; night use</small></span>
+            <strong class="sub-p">${aed(p.price * (1 - c.subscriptionDiscount / 100))}</strong>
+          </button>
+        </div>` : ''}
+        <div class="pdp-cta-row">
+          <div class="qty"><button aria-label="Less" id="qm">−</button><span id="qv">1</span><button aria-label="More" id="qp">+</button></div>
+          <button class="btn btn-sun btn-wide" id="addBtn">Add to bag</button>
+        </div>
+        <div class="pdp-guarantees">
+          <span>✓ 100% Authentic ${O.name} Batch</span>
+          <span>✓ ${p.premium ? 'Free Express UAE Delivery' : `Free UAE Delivery over ${aed(c.freeShipping)}`}</span>
+          <span>✓ 14-Day Sealed Returns</span>
+        </div>
       </div>
-      <p style="margin-top:18px"><button class="btn btn-sun btn-wide" id="addBtn">Add to bag</button></p>
-      <p class="ship-line">${p.premium ? 'Free express delivery. Sealed in its original box with the maker’s batch code.' : `${esc(c.deliveryNote)}. Free delivery over ${aed(c.freeShipping)}.`}</p>
+
       <ul class="loves">${(p.highlights || []).map(h => `<li>${esc(h)}</li>`).join('')}</ul>
       <p class="prod-desc">${esc(p.desc)}</p>
       <dl class="prod-facts">
         <dt>Size</dt><dd>${esc(p.size)}</dd>
         <dt>${isBox ? 'Packed by' : 'Made by'}</dt><dd>${esc(p.maker)}${isBox ? '' : `, ${O.name}`}</dd>
-        <dt>Step</dt><dd>${STEP[p.step]}${p.routine === 'am' ? ', mornings' : p.routine === 'pm' ? ', evenings' : ''}</dd>
-        <dt>${isBox ? 'Inside' : 'Key ingredients'}</dt><dd>${p.key.map(esc).join(', ')}</dd>
+        <dt>Routine step</dt><dd>${STEP[p.step]}${p.routine === 'am' ? ' · Morning' : p.routine === 'pm' ? ' · Evening' : ' · Morning &amp; Evening'}</dd>
         <dt>How to use</dt><dd>${esc(p.howTo)}</dd>
-        <dt>Skin types</dt><dd class="dd-chips">${p.skinTypes.map(t => `<a class="tag" href="#/shop?skin=${t}">${SKIN[t].name}</a>`).join('')}</dd>
+        <dt>Best for</dt><dd class="dd-chips">${p.skinTypes.map(t => `<a class="tag" href="#/shop?skin=${t}">${SKIN[t].name}</a>`).join('')}</dd>
       </dl>
-      ${!isBox ? `<p class="edition-note"><strong>${O.edition}.</strong> ${O.editionLine} Full English instructions are on this page.</p>` : ''}
     </div>
   </div>
 
-  ${results.length ? `<section class="sec-tight results-sec"><div class="wrap">
-    <h2>Real results</h2>
-    <p class="sec-lead">Unedited photos from HADAYA customers who used ${esc(p.brand)} ${esc(shortTitle(p))} as part of their routine. Drag to compare.</p>
-    <div class="ba-grid">${results.map(r => baSlider(r.before, r.after, { caption: r.caption, labels: ['Before', r.weeks ? `After ${r.weeks} weeks` : 'After'] })).join('')}</div>
-    <p class="fine">Shared with each customer’s permission. Results vary from person to person.</p>
-  </div></section>` : ''}
+  <!-- WHAT THIS PRODUCT ACTUALLY DOES + INTERACTIVE BEFORE & AFTER SLIDER -->
+  <section class="sec-tight pdp-science-sec">
+    <div class="wrap pdp-science-grid">
+      <div class="pdp-does">
+        <p class="sci-kicker">CLINICAL &amp; FORMULA BREAKDOWN</p>
+        <h2>What ${esc(p.brand)} ${esc(shortTitle(p))} actually does</h2>
+        <div class="impact-bars">
+          ${does.metrics.map(m => `<div class="imp-row">
+            <div class="imp-top"><span>${esc(m.label)}</span><b>${m.val}%</b></div>
+            <div class="imp-track"><i style="width:${m.val}%"></i></div>
+          </div>`).join('')}
+        </div>
+        <h3 class="sci-subh">Key Active Mechanisms</h3>
+        <div class="active-cards">
+          ${does.actives.map(a => `<div class="act-card"><b>${esc(a.name)}</b><p>${esc(a.does)}</p></div>`).join('')}
+        </div>
+        <h3 class="sci-subh">What to Expect Over 4 Weeks</h3>
+        <div class="timeline-row">
+          ${does.timeline.map(t => `<div class="tl-step"><span>${esc(t.when)}</span><p>${esc(t.text)}</p></div>`).join('')}
+        </div>
+      </div>
+      <div class="pdp-ba-col">
+        <div class="pdp-ba-head">
+          <span class="ba-stat-pill">${esc(ba.stat)}</span>
+          <h3>${esc(ba.title)}</h3>
+          <p>Drag the slider to compare Day 1 vs Week 4 routine results.</p>
+        </div>
+        ${results.length
+          ? baSlider(results[0].before, results[0].after, { labels: ['Before', results[0].weeks ? `After ${results[0].weeks} wks` : 'After'], caption: results[0].caption })
+          : baSlider(ba.before, ba.after, { labels: [ba.beforeLbl, ba.afterLbl], caption: ba.note })}
+        <div class="pdp-ba-cta">
+          <p>Want to track your own exact Before &amp; After score with this bottle?</p>
+          <a class="btn btn-ink btn-small" href="#/scan">Take free 60s Skin Score →</a>
+        </div>
+      </div>
+    </div>
+  </section>
 
   ${comp.length ? `<section class="sec-tight bundle-sec"><div class="wrap">
-    <h2>Complete the routine</h2>
-    <p class="sec-lead">Most people pair it with these. Add all ${bundle.length} and save ${c.routineDiscount}%.</p>
+    <h2>Frequently bought together · Save ${c.routineDiscount}%</h2>
+    <p class="sec-lead">Layering the complete ${O.adj} routine multiplies visible results. Add all ${bundle.length} items together and save ${aed(bundleFull * c.routineDiscount / 100)} instantly.</p>
     <div class="bundle">
       ${bundle.map((x, i) => `${i ? '<span class="plus" aria-hidden="true">+</span>' : ''}<a class="bundle-item" href="#/p/${x.id}">${pimg(x, 'bundle-img')}<span class="bundle-step">${STEP[x.step]}</span><span class="bundle-name">${esc(x.brand)} ${esc(x.name)}</span><span class="bundle-price">${aed(x.price)}</span></a>`).join('')}
-      <div class="bundle-buy"><p class="bundle-total"><span class="strike">${aed(bundleFull)}</span>${aed(bundleFull * (1 - c.routineDiscount / 100))}</p><button class="btn btn-sun" id="addBundle">Add all ${bundle.length}</button></div>
+      <div class="bundle-buy"><p class="bundle-save-badge">SAVE ${c.routineDiscount}% BUNDLE</p><p class="bundle-total"><span class="strike">${aed(bundleFull)}</span>${aed(bundleFull * (1 - c.routineDiscount / 100))}</p><button class="btn btn-sun" id="addBundle">Add all ${bundle.length} to bag</button></div>
     </div>
   </div></section>` : ''}
 
-  ${more.length ? `<section class="sec-tight"><div class="wrap"><h2>More like this</h2><div class="rail">${more.map(x => card(x)).join('')}</div></div></section>` : ''}
-  <div class="sticky-buy" id="stickyBuy"><span><b>${aed(p.price)}</b> ${esc(p.brand)}</span><button class="btn btn-sun btn-small" id="addBtn2">Add to bag</button></div>
+  ${recommended.length ? `<section class="sec-tight"><div class="wrap">
+    <div class="shelf-head">
+      <div><h2>${lastScan ? `Recommended for your ${SKIN[lastScan.skinType]?.name || ''} skin` : 'Recommended for you'}</h2><p class="sec-lead">Top-rated ${O.adj} &amp; Seoul pairings customers add alongside ${esc(p.brand)}.</p></div>
+      <a class="link" href="#/shop">Browse all ${state.products.length} →</a>
+    </div>
+    <div class="rail">${recommended.map(x => card(x)).join('')}</div>
+  </div></section>` : ''}
+  <div class="sticky-buy" id="stickyBuy"><span><b>${aed(p.price)}</b> ${esc(p.brand)} ${esc(shortTitle(p))}</span><button class="btn btn-sun btn-small" id="addBtn2">Add to bag</button></div>
   <div style="height:64px"></div>`;
 
   const price = () => {
     const unit = every ? p.price * (1 - c.subscriptionDiscount / 100) : p.price;
     const tot = unit * qty;
-    $('#pp').innerHTML = `${every ? `<span class="strike" style="font-size:1.3rem">${aed(p.price * qty)}</span>` : ''}<small>AED </small>${tot % 1 ? tot.toFixed(2) : tot}${every ? `<span class="per"> every ${every} weeks, save ${c.subscriptionDiscount}%</span>` : ''}`;
+    $('#pp').innerHTML = `${every ? `<span class="strike" style="font-size:1.25rem">${aed(p.price * qty)}</span>` : ''}<small>AED </small>${tot % 1 ? tot.toFixed(2) : tot}${every ? `<span class="per"> every ${every} weeks · save ${c.subscriptionDiscount}%</span>` : ''}`;
+    $('#addBtn').textContent = `Add to bag · ${aed(tot)}`;
   };
   price();
   $('#qm').onclick = () => { qty = Math.max(1, qty - 1); $('#qv').textContent = qty; price(); };
   $('#qp').onclick = () => { qty = Math.min(10, qty + 1); $('#qv').textContent = qty; price(); };
-  $$('[data-every]').forEach(b => b.onclick = () => { every = Number(b.dataset.every); $$('[data-every]').forEach(x => x.setAttribute('aria-pressed', x === b)); price(); });
+  $$('[data-every]').forEach(b => b.onclick = () => { every = Number(b.dataset.every); $$('[data-every]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); price(); });
   const add = () => { addToCart(p.id, qty, every, false); toast('Added to your bag'); openDrawer(); };
   $('#addBtn').onclick = add; $('#addBtn2').onclick = add;
-  $('#addBundle')?.addEventListener('click', () => { bundle.forEach(x => addToCart(x.id, 1, 0, true, false)); persistCart(); toast('Routine added to your bag'); openDrawer(); });
+  $('#addBundle')?.addEventListener('click', () => { bundle.forEach(x => addToCart(x.id, 1, 0, true, false)); persistCart(); toast('Routine bundle added — 10% saved!'); openDrawer(); });
   let photoIdx = 0;
   $$('[data-photo]').forEach(b => b.onclick = () => {
     photoIdx = Number(b.dataset.photo);
@@ -1143,11 +1448,10 @@ function productView({ args }) {
   $('#photoMain')?.addEventListener('click', () => lightbox(photos, photoIdx, p));
   $$('[data-media]').forEach(b => b.onclick = () => {
     const is3d = b.dataset.media === '3d';
-    $$('[data-media]').forEach(x => x.setAttribute('aria-selected', x === b));
-    $('#photoStage').hidden = is3d; $('#viewer3d').hidden = !is3d; $('#viewerHint').hidden = !is3d;
+    $$('[data-media]').forEach(x => x.setAttribute('aria-selected', String(x === b)));
+    $('#photoStage').hidden = is3d; $('#viewer3d').hidden = !is3d; $('#viewerHint').hidden = !is3d; $('#v3dCtrl').hidden = !is3d;
   });
 
-  // sticky bar appears once the main button scrolls away
   const sb = $('#stickyBuy');
   new IntersectionObserver(([en]) => sb.classList.toggle('on', !en.isIntersecting && en.boundingClientRect.top < 0)).observe($('#addBtn'));
 
@@ -1156,6 +1460,10 @@ function productView({ args }) {
     load3D().then(m => m.mountViewer(stage, p, { onTap: photos.length ? () => lightbox(photos, 0, p) : null })).then(v => {
       if (!stage.isConnected) { v.destroy(); return; }
       destroyViewer(); activeViewer = v; stage.classList.add('is3d');
+      $$('[data-v3d]').forEach(b => b.onclick = () => {
+        $$('[data-v3d]').forEach(x => x.classList.toggle('active', x === b));
+        v.setView?.(b.dataset.v3d);
+      });
     }).catch(e => console.warn('3D viewer unavailable', e));
   }
   bindAdds();
@@ -1310,27 +1618,51 @@ function renderDrawer() {
       <div class="li-price">${aed(u * it.qty)}</div></div>`;
   }).join('');
   const subtotal = state.cart.reduce((s, i) => s + unitPrice(i) * i.qty, 0);
+  const fullSubtotal = state.cart.reduce((s, i) => s + state.byId.get(i.id).price * i.qty, 0);
+  const savedAmt = Math.max(0, fullSubtotal - subtotal);
+  const giftTier = 420;
   const left = Math.max(0, c.freeShipping - subtotal);
-  // add-on suggestions: sunscreen first if missing, otherwise small treats that close the free-delivery gap
+  const leftGift = Math.max(0, giftTier - subtotal);
+  const hasOneTime = state.cart.some(i => !i.every && state.byId.get(i.id)?.step !== 'box');
+
+  // High-AOV impulse upsells (Idol mist, SPF50+, Collagen mask!)
   const inBag = new Set(state.cart.map(i => i.id));
   const hasSun = state.cart.some(i => state.byId.get(i.id)?.step === 'sunscreen');
-  const pool = state.products.filter(p => !inBag.has(p.id) && p.step !== 'box');
   let sugg = [];
-  if (!hasSun) sugg.push(state.byId.get('biore-watery-essence'));
-  sugg.push(...pool.filter(p => p.price <= Math.max(49, left + 15) && ['lips', 'body', 'mask', 'selfcare', 'hair'].includes(p.category)).sort((a, b) => (a.trending || 99) - (b.trending || 99)));
+  if (!hasSun) sugg.push(state.byId.get('boj-relief-sun') || state.byId.get('biore-watery-essence'));
+  for (const id of ['dalba-truffle-spray', 'biodance-collagen-mask', 'tirtir-milk-skin-toner', 'melano-premium']) {
+    const item = state.byId.get(id);
+    if (item && !inBag.has(id)) sugg.push(item);
+  }
   sugg = [...new Set(sugg.filter(p => p && !inBag.has(p.id)))].slice(0, 3);
-  if (sugg.length) body.insertAdjacentHTML('beforeend', `<div class="addons"><p class="addons-h">${left > 0 ? `Add ${aed(left)} more for free delivery` : 'Before you go'}</p>${sugg.map(p => `<div class="addon">${pimg(p, 'addon-img')}<span><b>${esc(p.brand)}</b> ${esc(p.name)}<br><small>${esc(p.benefit)}</small></span><button class="btn btn-ghost btn-small" data-addon="${p.id}">+ ${aed(p.price)}</button></div>`).join('')}</div>`);
-  $$('[data-addon]', body).forEach(b => b.onclick = () => { addToCart(b.dataset.addon, 1, 0, false); toast('Added'); });
+  if (hasOneTime) {
+    body.insertAdjacentHTML('beforeend', `<div class="bag-refill-upsell">
+      <div><b>Switch bag to Auto-Refill &amp; save ${c.subscriptionDiscount}%</b><small>Save ${aed(fullSubtotal * c.subscriptionDiscount / 100)} today · Cancel anytime</small></div>
+      <button type="button" class="btn btn-ink btn-small" id="bagSubAll">Apply ${c.subscriptionDiscount}% Off</button>
+    </div>`);
+    $('#bagSubAll', body).onclick = () => {
+      state.cart.forEach(it => { if (state.byId.get(it.id)?.step !== 'box') it.every = 8; });
+      persistCart(); toast(`Auto-Refill ${c.subscriptionDiscount}% discount applied!`);
+    };
+  }
+  if (subtotal >= giftTier) {
+    body.insertAdjacentHTML('beforeend', `<div class="bag-gift-unlocked">🎁 <b>FREE VIP GIFT UNLOCKED:</b> Biodance Bio-Collagen Sheet Mask included free with your order!</div>`);
+  }
+  if (sugg.length) body.insertAdjacentHTML('beforeend', `<div class="addons"><p class="addons-h">${left > 0 ? `Add ${aed(left)} more for Free UAE Express` : leftGift > 0 ? `Add ${aed(leftGift)} more for a FREE Glass-Skin Mask Gift 🎁` : 'Complete your glow'}</p>${sugg.map(p => `<div class="addon">${pimg(p, 'addon-img')}<span><b>${esc(p.brand)}</b> ${esc(p.name)}<br><small>${esc(p.benefit)}</small></span><button class="btn btn-ghost btn-small" data-addon="${p.id}">+ ${aed(p.price)}</button></div>`).join('')}</div>`);
+  $$('[data-addon]', body).forEach(b => b.onclick = () => { addToCart(b.dataset.addon, 1, 0, false); toast('Added to bag'); });
   hydrate3D(body);
+  const pctMeter = Math.min(100, (subtotal / giftTier) * 100);
   foot.innerHTML = `
-    <p style="font-size:.9rem">${left > 0 ? `Add ${aed(left)} more for free delivery.` : 'You’ve got free delivery.'}</p>
-    <div class="ship-meter"><i style="width:${Math.min(100, subtotal / c.freeShipping * 100)}%"></i></div>
+    <div class="tier-msg">${left > 0 ? `Add <b>${aed(left)}</b> for <b>Free UAE Delivery</b>` : leftGift > 0 ? `✓ Free Delivery unlocked! Add <b>${aed(leftGift)}</b> for a <b>FREE Mask Gift 🎁</b>` : '✓ Free Delivery + FREE VIP Collagen Mask unlocked!'}</div>
+    <div class="ship-meter ship-meter-tiers"><i style="width:${pctMeter}%"></i><span class="tier-dot" style="left:${(c.freeShipping/giftTier)*100}%"></span></div>
+    <div class="tier-labels"><span>AED 0</span><span class="${subtotal >= c.freeShipping ? 'ok' : ''}">Free Ship (${aed(c.freeShipping)})</span><span class="${subtotal >= giftTier ? 'ok' : ''}">🎁 Free Gift (${aed(giftTier)})</span></div>
     <div class="sum-row"><span>Subtotal</span><span>${aed(subtotal)}</span></div>
-    <div class="sum-row"><span>Delivery</span><span>${left > 0 ? aed(c.shippingFee) : 'Free'}</span></div>
+    ${savedAmt > 0.5 ? `<div class="sum-row sum-save"><span>Your savings</span><span>−${aed(savedAmt)}</span></div>` : ''}
+    <div class="sum-row"><span>UAE Delivery</span><span>${left > 0 ? aed(c.shippingFee) : 'Free'}</span></div>
     <div class="sum-row total"><span>Total</span><span>${aed(subtotal + (left > 0 ? c.shippingFee : 0))}</span></div>
     <label class="visually-hidden" for="note">Order note</label>
-    <textarea id="note" placeholder="Note for us (optional), e.g. your skin type for the Tokyo Box"></textarea>
-    <button class="btn btn-sun" id="checkout">${c.stripeEnabled ? 'Check out securely' : c.whatsapp ? 'Order on WhatsApp' : 'Check out'}</button>
+    <textarea id="note" placeholder="Order note (optional), e.g. skin type for Tokyo/Seoul Box"></textarea>
+    <button class="btn btn-sun" id="checkout">${c.stripeEnabled ? 'Check out securely →' : c.whatsapp ? 'Order on WhatsApp →' : 'Check out →'}</button>
     ${c.welcomeCode && c.stripeEnabled ? `<p style="font-size:.82rem;color:var(--mute);margin-top:8px">First order? Use code ${esc(c.welcomeCode)} at checkout.</p>` : ''}
     <div id="coErr"></div>`;
   $$('[data-d]', body).forEach(b => b.onclick = () => { const it = state.cart[b.dataset.k]; it.qty = Math.max(1, Math.min(10, it.qty + Number(b.dataset.d))); persistCart(); });

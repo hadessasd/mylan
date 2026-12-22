@@ -27,6 +27,12 @@ export const SOURCING = {
   'decorte-liposome': { jpRetailYen: 12100, weightKg: 0.20 },
   'sk2-fte': { jpRetailYen: 29150, weightKg: 0.52 },
   'cpb-le-serum': { jpRetailYen: 30800, weightKg: 0.30 },
+  'pola-ba-lotion': { jpRetailYen: 22000, weightKg: 0.38 },
+  'albion-skin-conditioner': { jpRetailYen: 5500, weightKg: 0.34 },
+  'ipsa-time-reset-aqua': { jpRetailYen: 4400, weightKg: 0.30 },
+  'suqqu-vialume-serum': { jpRetailYen: 22000, weightKg: 0.24 },
+  'orbis-u-lotion': { jpRetailYen: 2970, weightKg: 0.28 },
+  'attenir-cleansing-oil': { jpRetailYen: 1980, weightKg: 0.24 },
   'shiseido-ultimune': { jpRetailYen: 13200, weightKg: 0.28 }, // check current Japan price
   'fancl-oil': { jpRetailYen: 1980, weightKg: 0.16 },
   'dhc-oil': { jpRetailYen: 3000, weightKg: 0.28 },
@@ -137,5 +143,11 @@ export const SOURCING_KR = {
   'torriden-divein-mask': { krw: 22000, weightKg: 0.3 },
   'biodance-collagen-mask': { krw: 28000, weightKg: 0.2 },
   'anua-lha-peeling': { krw: 24000, weightKg: 0.13 },
+  'dalba-truffle-spray': { krw: 32000, weightKg: 0.20 },
+  'hera-signia-serum': { krw: 195000, weightKg: 0.24 },
+  'drg-red-blemish-cream': { krw: 31000, weightKg: 0.18 },
+  'tirtir-milk-skin-toner': { krw: 28000, weightKg: 0.26 },
+  'isoi-blemish-rose-serum': { krw: 44000, weightKg: 0.14 },
+  'tamburins-shell-cream': { krw: 32000, weightKg: 0.10 },
   'seoul-box': { krw: 60000, weightKg: 1.1 } // Korean list value of contents (more than AED 149 at UAE shelf prices)
 };
