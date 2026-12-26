@@ -34,7 +34,7 @@ const form = (o, pre = '', out = new URLSearchParams()) => {
 async function stripe(method, url, body) {
   const res = await fetch(API + url, { method, headers: { Authorization: `Bearer ${KEY}`, 'Content-Type': 'application/x-www-form-urlencoded' }, body: body && form(body), signal: AbortSignal.timeout(20000) });
   const data = await res.json();
-  if (!res.ok) { const e = new Error(data.error?.message || `Stripe ${res.status}`); e.stripe = res.status; throw e; }
+  if (!res.ok) { const e = new Error(data.error?.message || `Stripe ${res.status}`); e.stripe = res.status; e.param = data.error?.param; throw e; }
   return data;
 }
 
@@ -80,12 +80,18 @@ async function checkout(req, body) {
   const site = address(req);
   if (!site) throw Object.assign(new Error('host'), { status: 400 });
 
-  const s = await stripe('POST', '/v1/checkout/sessions', {
+  const session = {
     mode: 'payment', locale: L, client_reference_id: ref, line_items: lines, metadata,
     payment_intent_data: { description: `Shadha order ${ref}`, metadata },
     shipping_address_collection: { allowed_countries: SHIP_TO }, phone_number_collection: { enabled: true },
     shipping_options: [{ shipping_rate_data: { type: 'fixed_amount', display_name: ar ? (delivery ? 'توصيل' : 'توصيل مجاني') : (delivery ? 'Delivery' : 'Free delivery'), fixed_amount: { amount: fils(delivery), currency: 'aed' } } }],
     success_url: `${site}/?order={CHECKOUT_SESSION_ID}#/checkout`, cancel_url: `${site}/?bag=1#/checkout`,
+  };
+  // Stripe's page in the shop's colours. If this account cannot use them, the payment still opens without them.
+  const look = { display_name: 'Shadha شذا', background_color: '#FFFAF2', button_color: '#21120B', border_style: 'rounded' };
+  const s = await stripe('POST', '/v1/checkout/sessions', { ...session, branding_settings: look }).catch((e) => {
+    if (!/branding_settings/.test(`${e.param} ${e.message}`)) throw e;
+    return stripe('POST', '/v1/checkout/sessions', session);
   });
   console.log(`checkout ${ref} AED ${(subtotal + delivery).toFixed(2)}`);
   return { url: s.url };

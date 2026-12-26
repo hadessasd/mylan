@@ -15,7 +15,7 @@ export default function Checkout({ cart, receipt, onLeave, onUpdateQty, onRemove
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState('');
   const { subtotal, delivery, total } = sumBag(cart);
-  const aed = (v) => money(v, 'AED', lang), count = cart.reduce((n, i) => n + i.qty, 0);
+  const aed = (v) => money(v, 'AED', lang);
 
   useEffect(() => { paymentStatus().then((s) => setLive(!!s.payments)); }, []);
   // Safari and Chrome can restore this page from memory when someone presses back on Stripe
@@ -53,59 +53,57 @@ export default function Checkout({ cart, receipt, onLeave, onUpdateQty, onRemove
   }
   if (!cart.length) return <main className="pay"><div className="pay-note"><h1>{t.yourBag}</h1><p>{t.empty}</p><a className="btn" href="#/catalog">{t.choose}</a></div></main>;
 
-  const button = <button type="submit" className="btn" disabled={loading || live === null}>{live === false ? <MessageCircle size={18} /> : <Lock size={17} />}{loading ? t.placing : live === false ? t.waPay : t.pay(price(total))}</button>;
+  const sum = (v) => money(v, currency, lang, true); // always two decimals here, so the prices line up
+  const what = (i) => <>
+    {i.scents[0] && <span>{(i.free ? i.scents.slice(0, 1) : i.scents).map((x) => x.name[lang]).join(comma)}</span>}
+    {i.free && i.scents.length > 1 && <span><em>{t.free}</em> {i.scents.slice(1).map((x) => x.name[lang]).join(comma)}</span>}
+    {i.engrave && <span>{t.engraved(i.engrave)}</span>}
+  </>;
   return (
     <main className="pay">
       <form onSubmit={pay}>
         <header><h1>{t.checkout}</h1><a className="link" href="#/catalog">{t.keep}</a></header>
 
         <div className="pay-main">
-          <p className="ship" style={{ '--k': `${Math.min(100, (subtotal / FREE_DELIVERY) * 100)}%` }}><Truck size={20} aria-hidden="true" /><span>{delivery ? t.toFree(price(+(FREE_DELIVERY - subtotal).toFixed(2))) : t.gotFree}</span><i aria-hidden="true" /></p>
-
           <ul className="bag">
             {cart.map((i) => (
               <li key={i.id}>
-                <span className="thumb" style={{ background: i.scents[0] ? `radial-gradient(${i.scents[0].glow}, ${i.scents[0].deep})` : '#e9d9c0' }}>{i.type === 'stand' ? <img className="stand-img" src={`/images/stand${lang === 'ar' ? '-ar' : ''}.webp`} alt="" /> : i.type === 'disc' ? <img src="/images/disc.webp" alt="" /> : <Tinted kind={i.type === 'pod' ? 'pod' : i.size} oil={i.scents[0].oil} />}</span>
-                <div className="what">
-                  <b>{label(i)}</b>
-                  <div className="in">{i.scents.map((s, k) => <span key={k}><i style={{ background: s.oil }} /><span>{s.name[lang]}</span>{i.free && k > 0 && <em>{t.free}</em>}</span>)}
-                  {i.engrave && <span>{t.engraved(i.engrave)}</span>}</div>
-                </div>
-                <b className="cost">{price(+(i.priceAed * i.qty).toFixed(2))}</b>
-                <div className="qty">
-                  {!i.free && <span className="count-box">
-                    <button type="button" aria-label={t.less(label(i))} onClick={() => onUpdateQty(i.id, -1)}><Minus size={18} /></button>
-                    <span>{i.qty}</span>
-                    <button type="button" aria-label={t.plus(label(i))} onClick={() => onUpdateQty(i.id, 1)}><Plus size={18} /></button>
-                  </span>}
-                  <button type="button" className="bin" aria-label={t.removeItem(label(i))} onClick={() => onRemoveItem(i.id)}><Trash2 size={19} /></button>
-                </div>
+                <span className="thumb" style={{ background: i.scents[0] ? `radial-gradient(${i.scents[0].glow}, ${i.scents[0].deep})` : '#e9d9c0' }}>{i.type === 'stand' ? <img src={`/images/stand${lang === 'ar' ? '-ar' : ''}.webp`} alt="" /> : i.type === 'disc' ? <img src="/images/disc.webp" alt="" /> : <Tinted kind={i.type === 'pod' ? 'pod' : i.size} oil={i.scents[0].oil} />}</span>
+                <div className="what"><b>{label(i)}</b>{what(i)}</div>
+                <div className="end"><b>{sum(i.priceAed * i.qty)}</b><span className="count-box">
+                  <button type="button" aria-label={i.qty > 1 ? t.less(label(i)) : t.removeItem(label(i))} onClick={() => (i.qty > 1 ? onUpdateQty(i.id, -1) : onRemoveItem(i.id))}>{i.qty > 1 ? <Minus size={18} /> : <Trash2 size={18} />}</button>
+                  {!i.free && <><span>{i.qty}</span><button type="button" aria-label={t.plus(label(i))} onClick={() => onUpdateQty(i.id, 1)}><Plus size={18} /></button></>}
+                </span></div>
               </li>
             ))}
           </ul>
 
-          <fieldset className="gift-box" data-on={gift}>
-            <label className="check"><Gift size={22} aria-hidden="true" /><span><b>{t.giftH}</b>{t.wrap}</span><input type="checkbox" role="switch" checked={gift} onChange={(e) => setGift(e.target.checked)} /></label>
+          <div className="gift-box">
+            <label className="check"><Gift size={21} aria-hidden="true" /><span>{t.wrap}</span><input type="checkbox" role="switch" checked={gift} onChange={(e) => setGift(e.target.checked)} /></label>
             {gift && <div className="stack">
               <label className="field"><span>{t.who}</span><input value={f.recipient} maxLength={120} dir="auto" autoComplete="off" onChange={(e) => setF({ ...f, recipient: e.target.value })} /></label>
               <label className="field"><span>{t.card}</span><textarea rows={3} maxLength={480} dir="auto" value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} /></label>
               {live && <label className="check"><span>{t.hide}</span><input type="checkbox" role="switch" checked={f.hidePrices} onChange={(e) => setF({ ...f, hidePrices: e.target.checked })} /></label>}
             </div>}
-          </fieldset>
+          </div>
         </div>
 
         <aside className="pay-side">
-          <h2>{t.sumH}</h2>
           <dl className="sums">
-            <div><dt>{t.subtotal} <span>({t.items(count)})</span></dt><dd>{price(subtotal)}</dd></div>
-            <div><dt>{t.deliveryH}</dt><dd>{delivery ? price(delivery) : t.freeShip}</dd></div>
-            <div><dt>{t.total}</dt><dd>{price(total)}</dd></div>
+            <div><dt>{t.subtotal}</dt><dd>{sum(subtotal)}</dd></div>
+            <div><dt>{t.deliveryH}</dt><dd>{delivery ? sum(delivery) : t.freeShip}</dd></div>
           </dl>
-          {live === false && <p className="test">{t.waPayText}</p>}
-          {currency !== 'AED' && <p className="small">{t.inAed(aed(total))}</p>}
-          {err && <p className="error" role="alert">{err}</p>}
-          <div className="pay-bar"><div><strong>{price(total)}</strong><span>{delivery ? t.withShip : t.freeShipping}</span></div>{button}</div>
-          <ul className="next">{(live === false ? [t.next[0], t.next[2]] : t.next).map(([h, x], i) => <li key={h}><b>{h}</b><span>{x}</span>{h === t.next[2][0] && live && <WhatsApp className="link" />}</li>)}</ul>
+          {delivery > 0 && <p className="to-free">{t.toFree(sum(FREE_DELIVERY - subtotal))}</p>}
+          <div className="pay-bar">
+            {err && <p className="error" role="alert">{err}</p>}
+            <p className="due"><span>{t.total}</span><strong>{sum(total)}</strong></p>
+            <button type="submit" className="btn" disabled={loading || live === null}>{live === false ? <MessageCircle size={19} /> : <Lock size={18} />}{loading || live === null ? t.placing : live ? t.payNow : t.waPay}</button>
+          </div>
+          <ul className="next">
+            <li>{live === false ? <MessageCircle size={19} aria-hidden="true" /> : <Lock size={19} aria-hidden="true" />}<span>{live === false ? t.waPayText : t.secure}{currency !== 'AED' && ` ${t.inAed(money(total, 'AED', lang, true))}`}</span></li>
+            <li><Truck size={19} aria-hidden="true" /><span>{t.within}</span></li>
+          </ul>
+          {live && <WhatsApp className="link" />}
         </aside>
       </form>
     </main>
