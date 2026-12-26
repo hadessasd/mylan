@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Cloud, Minus, Play, Shirt, Timer } from 'lucide-react';
-import { DEVICES, DISCS, ENGRAVE, FAMILIES, SCENTS, STAND, TIMERS, cleanName, podPrice, priceSet } from '../data/products';
+import { Minus, Play, Shirt } from 'lucide-react';
+import { DEVICES, DISCS, ENGRAVE, FAMILIES, SCENTS, STAND, cleanName, podPrice, priceSet } from '../data/products';
 import { useApp } from '../i18n';
 import Tinted from './Tinted';
 import WhatsApp from './WhatsApp';
@@ -15,8 +15,6 @@ export default function Catalog({ naming, order, setOrder, freePods, deal, onSce
   const [query, setQuery] = useState('');
   const [mixing, setMixing] = useState(false);
   const [view, setView] = useState('device');
-  const [timer, setTimer] = useState(null); // null: ready, otherwise minutes
-  const runTimer = (m) => { const n = timer === m ? null : m; setTimer(n); if (view === 'device') stage.current?.face(false); stage.current?.timer(n); };
   const lookBack = (on) => { clearTimeout(turn.current); if (on) { setView('device'); stage.current?.face(true); } else turn.current = setTimeout(() => stage.current?.face(false), 1800); };
   const show = (v) => { setView(v); stage.current?.view(v); };
   const { mode, size, picks, name } = order;
@@ -62,7 +60,7 @@ export default function Catalog({ naming, order, setOrder, freePods, deal, onSce
   const sum = size ? priceSet(order, freePods, size === 'pocket' ? deal : undefined) : null;
   const missing = sum ? (mode === 'pods' ? (order.discs || order.stand ? 0 : Math.max(0, 1 - picks.length)) : Math.max(0, sum.included - picks.length)) : 0;
   const q = query.trim().toLowerCase();
-  const list = useMemo(() => SCENTS.filter((s) => (family === 'all' || s.family === family) && (!q || [s.name.en, s.name.ar, s.notes.en, s.notes.ar, s.family].join(' ').toLowerCase().includes(q))), [family, q]);
+  const list = useMemo(() => SCENTS.filter((s) => (family === 'all' || s.family === family || (family === 'rare' && s.rare)) && (!q || [s.name.en, s.name.ar, s.notes.en, s.notes.ar, s.family].join(' ').toLowerCase().includes(q))), [family, q]);
   const nextFree = mode === 'set' && sum && picks.length < sum.included;
   const tag = (s) => (nextFree ? (picks.length === 0 ? t.included : t.free) : `${plus}${price(podPrice(s, size))}`);
 
@@ -75,9 +73,7 @@ export default function Catalog({ naming, order, setOrder, freePods, deal, onSce
           {size && !failed && <div className="cat-btns">
             <button type="button" className="ghost" onClick={() => { setView('device'); stage.current?.demo(); }} disabled={demo >= 0}><Play size={16} />{t.see}</button>
             <button type="button" className="ghost" aria-pressed={view === 'clothes'} onClick={() => show(view === 'clothes' ? 'device' : 'clothes')}><Shirt size={16} />{view === 'clothes' ? t.back3d : t.wear}</button>
-            <button type="button" className="ghost" onClick={() => stage.current?.puff()}><Cloud size={16} />{t.burn}</button>
           </div>}
-          {size && !failed && <div className="cat-timer" role="group" aria-label={t.timerH}><Timer size={18} aria-hidden="true" />{TIMERS.map((m) => <button key={m} type="button" aria-pressed={timer === m} disabled={demo >= 0} onClick={() => runTimer(m)}>{t.minutes(m)}</button>)}</div>}
         </div>
       </div>
 

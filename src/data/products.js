@@ -25,11 +25,12 @@ export const DELIVERY = 25;
 /*
   To add a scent, add one line. The 3D oil, page colour and catalog tile are built from it.
   oil = liquid, deep = page colour at the edges, glow = page colour behind the device,
-  light: true switches the page text to dark, for pale scents. podAed overrides the pod price.
+  light: true switches the page text to dark, for pale scents. rare: true also lists it under "Something different". podAed overrides the pod price.
 */
 const S = (id, family, en, ar, notesEn, notesAr, oil, deep, glow, extra = {}) => ({ id, family, name: { en, ar }, arabic: ar, notes: { en: notesEn, ar: notesAr }, oil, deep, glow, light: false, ...extra });
 
 export const FAMILIES = [
+  { id: 'rare', en: 'Something different', ar: 'روائح مختلفة' },
   { id: 'oud', en: 'Oud', ar: 'عود' }, { id: 'musk', en: 'Musk', ar: 'مسك' }, { id: 'bakhoor', en: 'Bakhoor', ar: 'بخور' }, { id: 'floral', en: 'Floral', ar: 'زهور' }, { id: 'fresh', en: 'Fresh & warm', ar: 'منعش ودافئ' },
   { id: 'japan', en: 'Japanese', ar: 'ياباني' }, { id: 'korea', en: 'Korean', ar: 'كوري' }, { id: 'west', en: 'Western', ar: 'غربي' },
 ];
@@ -37,55 +38,55 @@ export const FAMILIES = [
 export const SCENTS = [
   S('oud-layl', 'oud', 'Oud Al Layl', 'عود الليل', 'Cardamom, aged agarwood, amber', 'هيل، عود معتّق، عنبر', '#C26A12', '#5A2206', '#D9741A'),
   S('cambodi', 'oud', 'Royal Cambodi', 'عود كمبودي', 'Saffron, Cambodi oud, Sidr honey', 'زعفران، عود كمبودي، عسل سدر', '#8E3410', '#33090A', '#9C2A16', { podAed: 94.99 }),
-  S('smoked-saffron', 'oud', 'Smoked Oud & Saffron', 'عود وزعفران', 'Red saffron, smoked oud, cashmere wood', 'زعفران أحمر، عود مدخّن، خشب الكشمير', '#D2550F', '#5E1804', '#E2540F'),
-  S('hindi-leather', 'oud', 'Hindi Oud & Leather', 'عود هندي وجلد', 'Hindi oud, saddle leather, black pepper', 'عود هندي، جلد، فلفل أسود', '#5E2A12', '#1C0F0C', '#6B3A22'),
+  S('oud-pistachio', 'oud', 'Oud & Pistachio Cream', 'عود وفستق', 'Roasted pistachio, sweet cream, soft oud', 'فستق محمّص، كريمة، عود ناعم', '#A9B458', '#36380F', '#93A03C', { rare: true }),
   S('oud-ward', 'oud', 'Oud & Damask Rose', 'عود وورد', 'Damask rose, blonde oud, clove', 'ورد دمشقي، عود أشقر، قرنفل', '#A82038', '#3E0618', '#B01E3E'),
 
   S('misk-tahara', 'musk', 'Misk Tahara', 'مسك الطهارة', 'White cotton, white musk, sandalwood', 'قطن أبيض، مسك أبيض، صندل', '#EADFC8', '#CDBFA6', '#F7F0E2', { light: true }),
-  S('misk-ghazal', 'musk', 'Misk Al Ghazal & Vanilla', 'مسك الغزال', 'Tonka, deer musk accord, smoked vanilla', 'تونكا، مسك الغزال، فانيليا مدخّنة', '#96501F', '#2B140C', '#8A4A24'),
   S('taif-misk', 'musk', 'Taif Rose & White Musk', 'ورد ومسك أبيض', 'Taif rose, peony, white musk', 'ورد طائفي، فاوانيا، مسك أبيض', '#E79A9C', '#D98C90', '#FBD9D5', { light: true }),
   S('misk-rumman', 'musk', 'Musk & Pomegranate', 'مسك الرمان', 'Pomegranate, red musk, raspberry leaf', 'رمان، مسك أحمر، ورق التوت', '#D01838', '#5A0320', '#E01F48'),
+  S('cashmere', 'musk', 'Cashmere Musk', 'مسك الكشمير', 'Cashmere wood, almond milk, skin musk', 'خشب الكشمير، حليب اللوز، مسك ناعم', '#C99A78', '#4A2A20', '#BC8868'),
 
   S('bakhoor-gold', 'bakhoor', 'Emirates Bakhoor Gold', 'بخور الإمارات', 'Rosewater, ma’amoul, ambergris', 'ماء ورد، معمول، عنبر رمادي', '#D98A1C', '#6A3A04', '#EBA426'),
   S('dukhoon', 'bakhoor', 'Dukhoon Al Arous', 'دخون العروس', 'Saffron petals, sugared oud, jasmine', 'زعفران، عود محلّى، ياسمين', '#C7588A', '#4B0E3C', '#C84A8C'),
   S('amber-sandal', 'bakhoor', 'Amber & Sandalwood', 'عنبر وصندل', 'Amber resin, sandalwood, benzoin', 'عنبر، صندل، جاوي', '#E09A34', '#7A3D0A', '#F0A83C'),
 
   S('luban', 'bakhoor', 'Omani Hojari Luban', 'لبان حوجري', 'Green Hojari resin, dry oud, cedar', 'لبان حوجري أخضر، عود جاف، أرز', '#A9A548', '#2C3A1C', '#8E9A46'),
-  S('myrrh-honey', 'bakhoor', 'Myrrh & Sidr Honey', 'مرّ وعسل سدر', 'Myrrh, Sidr honey, dried fig', 'مرّ، عسل سدر، تين مجفف', '#E0A010', '#6B4200', '#F2B41C'),
+  S('rain', 'bakhoor', 'Rain on Sand', 'مطر على الرمل', 'First rain, warm sand, white amber', 'أول المطر، رمل دافئ، عنبر أبيض', '#8FA3A6', '#2E3230', '#A08C6C', { rare: true }),
 
   S('taif-rose', 'floral', 'Taif Rose & Amber', 'ورد الطائف', 'Taif rose, honey, warm amber', 'ورد طائفي، عسل، عنبر دافئ', '#E0607C', '#7C1238', '#EE6488'),
   S('yasmin', 'floral', 'Arabian Jasmine', 'ياسمين', 'Night jasmine, green tea, white cedar', 'ياسمين الليل، شاي أخضر، أرز أبيض', '#C9D07A', '#1E4A36', '#5FA06C'),
   S('azhar', 'floral', 'Orange Blossom', 'زهر البرتقال', 'Neroli, blossom water, petitgrain', 'نيرولي، ماء الزهر، ورق البرتقال', '#FFA63A', '#E07A14', '#FFD27A', { light: true }),
   S('violet-oud', 'floral', 'Violet & Iris', 'بنفسج وسوسن', 'Violet leaf, iris root, suede', 'ورق البنفسج، سوسن، جلد ناعم', '#8A5AC8', '#2A1454', '#7E4CC4'),
+  S('tuberose', 'floral', 'Tuberose & Coconut', 'مسك الروم وجوز الهند', 'Night tuberose, coconut milk, ylang-ylang', 'مسك الروم، حليب جوز الهند، إيلنغ', '#EFE2B4', '#D2BE84', '#FBF3D6', { light: true }),
 
   S('gahwa', 'fresh', 'Gahwa & Cardamom', 'قهوة وهيل', 'Light-roast coffee, cardamom, saffron', 'قهوة شقراء، هيل، زعفران', '#B98A3E', '#3C2A12', '#B08440'),
   S('tamr-vanilla', 'fresh', 'Date & Vanilla', 'تمر وفانيليا', 'Khalas date, vanilla, brown sugar', 'تمر خلاص، فانيليا، سكر بني', '#7C3A1C', '#2E100E', '#8E3E26'),
+  S('saffron-milk', 'fresh', 'Saffron Milk & Rose', 'حليب وزعفران', 'Warm milk, saffron threads, rosewater', 'حليب دافئ، خيوط الزعفران، ماء ورد', '#F5B83C', '#DE8E20', '#FFDC8C', { light: true, rare: true }),
 
   S('bahr', 'fresh', 'Gulf Salt & Ambergris', 'بحر وعنبر', 'Sea salt, ambergris, driftwood', 'ملح البحر، عنبر، خشب البحر', '#3FA8B8', '#063A4C', '#2A9CB0'),
-  S('naana', 'fresh', 'Mint & Black Lime', 'نعناع ولومي', 'Garden mint, dried lime, vetiver', 'نعناع، لومي، نجيل هندي', '#4FB07A', '#063E34', '#28A078'),
   S('teen', 'fresh', 'Green Fig & Cedar', 'تين وأرز', 'Fig leaf, coconut milk, cedar', 'ورق التين، حليب جوز الهند، أرز', '#8FB04A', '#23401A', '#7DA440'),
+  S('mango', 'fresh', 'Mango Blossom & Musk', 'زهر المانجو', 'Mango blossom, ripe mango, clean musk', 'زهر المانجو، مانجو ناضجة، مسك نقي', '#F28A1E', '#8A3206', '#FF9E2C', { rare: true }),
 
   S('hinoki', 'japan', 'Hinoki & Yuzu', 'هينوكي ويوزو', 'Hinoki cypress, yuzu peel, clean steam', 'سرو الهينوكي، قشر اليوزو، بخار نقي', '#D9BE5A', '#3A3A14', '#B8A03C'),
   S('sakura', 'japan', 'Sakura & Rice Milk', 'ساكورا', 'Cherry blossom, rice milk, soft musk', 'زهر الكرز، حليب الأرز، مسك ناعم', '#F2A8BE', '#E08FAA', '#FFDCE6', { light: true }),
-  S('kyoto', 'japan', 'Kyoto Temple Incense', 'بخور كيوتو', 'Jinko agarwood, sandalwood, clove', 'عود الجينكو، صندل، قرنفل', '#7A4E34', '#1E1614', '#6E4A3A'),
   S('matcha', 'japan', 'Matcha & Cedar', 'ماتشا', 'Ground matcha, cedar, warm milk', 'ماتشا مطحونة، خشب الأرز، حليب دافئ', '#86A83C', '#1F3A18', '#6E9A38'),
+  S('peach-oolong', 'japan', 'White Peach & Oolong', 'خوخ أبيض وشاي', 'White peach, oolong tea, soft woods', 'خوخ أبيض، شاي الأولونغ، أخشاب ناعمة', '#F0A07C', '#8C3A24', '#F2946C', { rare: true }),
+  S('osmanthus', 'japan', 'Osmanthus & Apricot', 'أوسمانثوس ومشمش', 'Kinmokusei blossom, apricot, suede', 'زهر الأوسمانثوس، مشمش، جلد ناعم', '#EE8C2E', '#6E2C08', '#EE8A2C', { rare: true }),
 
   S('seoul-pear', 'korea', 'Seoul Pear & Freesia', 'كمثرى وفريزيا', 'Korean pear, freesia, white musk', 'كمثرى كورية، فريزيا، مسك أبيض', '#DDE08A', '#B9C06A', '#F4F6CE', { light: true }),
-  S('sonamu', 'korea', 'Pine Mountain', 'صنوبر الجبل', 'Red pine, cold air, moss', 'صنوبر أحمر، هواء بارد، طحلب', '#3E8A64', '#08281F', '#23705A'),
-  S('ssuk', 'korea', 'Mugwort & Honey', 'شيح وعسل', 'Korean mugwort, acacia honey, hanji paper', 'شيح كوري، عسل الأكاسيا، ورق الهانجي', '#A8A45E', '#2E3322', '#7F8656'),
-  S('omija', 'korea', 'Omija Berry', 'توت الأوميجا', 'Omija berry, pink pepper, plum', 'توت الأوميجا، فلفل وردي، برقوق', '#D8344A', '#560A24', '#D83A58'),
+  S('strawberry-milk', 'korea', 'Seoul Strawberry Milk', 'حليب بالفراولة', 'Fresh strawberry, cold milk, white musk', 'فراولة طازجة، حليب بارد، مسك أبيض', '#F58A9C', '#E4697E', '#FFC9D0', { light: true, rare: true }),
+  S('magnolia', 'korea', 'Magnolia & Clean Cotton', 'ماغنوليا وقطن', 'Magnolia, washed cotton, dewy pear leaf', 'ماغنوليا، قطن نظيف، ورق كمثرى ندي', '#E6D6E6', '#BFA6C2', '#F6ECF6', { light: true }),
 
-  S('bergamot', 'west', 'Bergamot & Leather', 'برغموت وجلد', 'Calabrian bergamot, leather, cedar', 'برغموت، جلد، خشب الأرز', '#B8742E', '#1D2430', '#4A5F7C'),
-  S('lavender', 'west', 'Lavender', 'لافندر', 'Lavender, tonka, clean soap', 'لافندر، تونكا، صابون نقي', '#8F86D8', '#251F4E', '#6A62BE'),
-  S('vanilla-oak', 'west', 'Vanilla & Oak', 'فانيليا وبلوط', 'Bourbon vanilla, toasted oak, caramel', 'فانيليا، بلوط محمّص، كراميل', '#C98A4A', '#43200E', '#C07A3C'),
   S('amalfi', 'west', 'Amalfi Lemon', 'ليمون أمالفي', 'Lemon peel, sea air, white thyme', 'قشر الليمون، هواء البحر، زعتر أبيض', '#F2D544', '#E3B92E', '#FFF0A0', { light: true }),
   S('linen', 'west', 'White Linen', 'كتان أبيض', 'Fresh linen, iris, cool aldehydes', 'كتان نظيف، سوسن، نسيم بارد', '#C4D4E0', '#9FB6C8', '#EAF2F8', { light: true }),
+  S('caramel', 'west', 'Salted Caramel & Vanilla', 'كراميل مملّح وفانيليا', 'Salted caramel, bourbon vanilla, toasted sugar', 'كراميل مملّح، فانيليا، سكر محمّص', '#C97A2C', '#4C200A', '#CC7A2A'),
+  S('cherry', 'west', 'Black Cherry & Almond', 'كرز أسود ولوز', 'Black cherry, bitter almond, tonka', 'كرز أسود، لوز، تونكا', '#9C1230', '#2C0410', '#A4163A'),
 ];
 
 export const NOTES = {
   base: [
     { id: 'cambodi', en: 'Aged Cambodi oud', ar: 'عود كمبودي معتّق', aed: 12, color: '#8E3410' }, { id: 'oud', en: 'Smoky oud', ar: 'عود مدخّن', aed: 5, color: '#C26A12' }, { id: 'tahara', en: 'Misk Tahara', ar: 'مسك الطهارة', aed: 0, color: '#EADFC8' },
-    { id: 'ghazal', en: 'Misk Al Ghazal', ar: 'مسك الغزال', aed: 7, color: '#96501F' }, { id: 'luban', en: 'Hojari luban', ar: 'لبان حوجري', aed: 4, color: '#A9A548' }, { id: 'ambergris', en: 'Grey ambergris', ar: 'عنبر رمادي', aed: 9, color: '#3FA8B8' },
+    { id: 'cashmere', en: 'Cashmere musk', ar: 'مسك الكشمير', aed: 7, color: '#C99A78' }, { id: 'luban', en: 'Hojari luban', ar: 'لبان حوجري', aed: 4, color: '#A9A548' }, { id: 'ambergris', en: 'Grey ambergris', ar: 'عنبر رمادي', aed: 9, color: '#3FA8B8' },
   ],
   heart: [
     { id: 'taif', en: 'Taif rose', ar: 'ورد طائفي', aed: 5, color: '#E0607C' }, { id: 'saffron', en: 'Saffron', ar: 'زعفران', aed: 7, color: '#D2550F' }, { id: 'bakhoor', en: 'Emirati bakhoor', ar: 'بخور إماراتي', aed: 4, color: '#D98A1C' },

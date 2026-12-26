@@ -13,7 +13,7 @@ The website and its payment server are one app. Prices, scents and devices are i
 
 If you make the service by hand instead of using the Blueprint: a **Web Service** (not a Static Site), build `npm ci --include=dev && npm run build`, start `npm start`.
 
-Only the secret key is needed. Without it the shop still works, in practice mode, and charges nothing.
+Only the secret key is needed. Without it the checkout page sends the bag to you on WhatsApp instead of taking a card.
 
 ## Your details
 

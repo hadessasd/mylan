@@ -16,6 +16,7 @@ export default function Home({ scent, onScent }) {
         <div className="tech-art"><img src="/images/disc.webp" alt="" loading="lazy" width="531" height="475" /><Tinted oil={scent.oil} /></div>
         <div>
           <h2>{t.tech}</h2><p className="lead">{t.techText}</p>
+          <ul className="promise">{t.promise.map(([n, x]) => <li key={n}><b>{n}</b><span>{x}</span></li>)}</ul>
           <dl>{t.parts.map(([n, x]) => <div key={n}><dt>{n}</dt><dd>{x}</dd></div>)}</dl>
           <p className="small">{t.techNote}</p>
         </div>

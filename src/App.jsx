@@ -8,12 +8,12 @@ import Dialog from './components/Dialog';
 import WhatsApp from './components/WhatsApp';
 import OfferModal from './components/OfferModal';
 import Help from './components/Help';
-import CheckoutDrawer from './components/CheckoutDrawer';
+import Checkout from './components/Checkout';
 import { findOrder } from './lib/stripe';
 
 const recall = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
 const remember = (k, v) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } };
-const readRoute = () => { const [, page, size, step] = location.hash.split('/'); if (page === 'help') return { page, part: size }; return page === 'catalog' ? { page, size: DEVICES[size]?.inStock ? size : null, naming: step === 'name' } : { page: 'home' }; };
+const readRoute = () => { const [, page, size, step] = location.hash.split('/'); if (page === 'help') return { page, part: size }; if (page === 'checkout') return { page }; return page === 'catalog' ? { page, size: DEVICES[size]?.inStock ? size : null, naming: step === 'name' } : { page: 'home' }; };
 const savedBag = () => { try { return JSON.parse(recall('shadha-bag') || '[]').flatMap((x) => { try { return [fullItem(x.offer != null && !DEVICES[x.size]?.offers ? { ...x, offer: undefined } : x)]; } catch { return []; } }); } catch { return []; } };
 const NEW_ORDER = { mode: 'set', size: null, picks: [], stand: false, discs: false, name: '' };
 
@@ -27,7 +27,6 @@ export default function App() {
   const [receipt, setReceipt] = useState(null);
   const [ordered, setOrdered] = useState(() => recall('shadha-ordered') === '1');
   const [deal, setDeal] = useState();
-  const [bagOpen, setBagOpen] = useState(false);
   const [offerOpen, setOfferOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const t = STRINGS[lang];
@@ -51,12 +50,13 @@ export default function App() {
 
   useEffect(() => { remember('shadha-bag', JSON.stringify(cart.map(leanItem))); }, [cart]);
 
+  const openBag = () => { location.hash = '#/checkout'; };
   const finish = (r) => { setReceipt(r); setCart([]); setDeal(undefined); if (r.paid || r.pending) { setOrdered(true); remember('shadha-ordered', '1'); } };
   // Coming back from Stripe: ?order=cs_... after paying, ?bag=1 after pressing back
   useEffect(() => {
     const q = new URLSearchParams(location.search), id = q.get('order');
     if (!id && !q.get('bag')) return;
-    history.replaceState(null, '', location.pathname + location.hash); setBagOpen(true);
+    history.replaceState(null, '', location.pathname + location.hash); if (location.hash !== '#/checkout') openBag();
     if (id) { setReceipt({ loading: true }); findOrder(id).then((r) => (r.paid || r.pending ? finish(r) : setReceipt(null))).catch(() => setReceipt({ missing: true })); }
   }, []);
 
@@ -69,7 +69,7 @@ export default function App() {
     for (const s of sum.extra) next = put(next, { type: 'pod', size, scents: [lean(s)] });
     if (order.stand) next = put(next, { type: 'stand' });
     if (order.discs) next = put(next, { type: 'disc', size });
-    setCart(next); setOrder({ ...order, picks: [], stand: false, discs: false, name: '' }); setBagOpen(true);
+    setCart(next); setOrder({ ...order, picks: [], stand: false, discs: false, name: '' }); setReceipt(null); openBag();
   };
   const updateQty = (id, d) => setCart((p) => p.map((i) => (i.id === id ? { ...i, qty: i.qty + d } : i)).filter((i) => i.qty > 0));
 
@@ -86,7 +86,7 @@ export default function App() {
           <div className="top-right">
             <span className="wide-only">{money$}</span>
             {swap}
-            <button type="button" className="bag-btn" onClick={() => setBagOpen(true)} aria-label={t.openBag(count)}><ShoppingBag size={18} /> {count}</button>
+            <a className="bag-btn" href="#/checkout" aria-label={t.openBag(count)} aria-current={route.page === 'checkout' ? 'page' : undefined}><ShoppingBag size={18} /> {count}</a>
             <button type="button" className="menu-btn" aria-label={t.menu} onClick={() => setMenuOpen(true)}><Menu size={22} /></button>
           </div>
         </header>
@@ -94,6 +94,7 @@ export default function App() {
         {route.page === 'catalog'
           ? <Catalog key="catalog" naming={route.naming} order={order} setOrder={setOrder} freePods={freePods} deal={deal} scent={scent} onScent={setScent} onOffer={() => setOfferOpen(true)} onAdd={addSet} />
           : route.page === 'help' ? <Help key="help" part={route.part} />
+          : route.page === 'checkout' ? <Checkout key="checkout" cart={cart} receipt={receipt} onLeave={() => setReceipt(null)} onUpdateQty={updateQty} onRemoveItem={(id) => setCart((p) => p.filter((x) => x.id !== id))} />
           : <Home key="home" scent={scent} onScent={setScent} />}
 
         <Dialog open={menuOpen} onClose={() => setMenuOpen(false)} title={t.menu} side>
@@ -105,7 +106,6 @@ export default function App() {
           <p className="menu-wa"><WhatsApp /></p>
         </Dialog>
         <OfferModal open={offerOpen} onClose={() => setOfferOpen(false)} onAccept={(aed) => { setDeal(aed); setOfferOpen(false); setOrder((o) => ({ ...o, mode: 'set', size: 'pocket' })); }} />
-        <CheckoutDrawer isOpen={bagOpen} onClose={() => { setBagOpen(false); setReceipt(null); }} cart={cart} receipt={receipt} onUpdateQty={updateQty} onRemoveItem={(id) => setCart((p) => p.filter((x) => x.id !== id))} onOrdered={finish} />
       </div>
     </AppContext.Provider>
   );

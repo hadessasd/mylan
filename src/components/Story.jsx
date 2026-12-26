@@ -1,15 +1,17 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { DEVICES, SCENTS, TIMERS } from '../data/products';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { DEVICES, SCENTS } from '../data/products';
 import { useApp } from '../i18n';
+import Tinted from './Tinted';
 
+const HALF = SCENTS.length / 2, SHELF = [...SCENTS.slice(HALF), ...SCENTS.slice(0, HALF)]; // the first scent stands in the middle of the shelf
 const LAST = 11; // number of the final scroll stop
 
 export default function Story({ scent, onScent }) {
   const { t, lang, price } = useApp();
-  const wrap = useRef(null), host = useRef(null), stage = useRef(null), rack = useRef(null);
+  const wrap = useRef(null), host = useRef(null), stage = useRef(null), rack = useRef(null), placed = useRef(false);
   const [failed, setFailed] = useState(false);
   const [day, setDay] = useState(0);
-  const [timer, setTimer] = useState(10);
 
   useEffect(() => {
     let dead = false, st, io, raf;
@@ -50,17 +52,22 @@ export default function Story({ scent, onScent }) {
   useEffect(() => {
     const st = stage.current;
     if (st && st.scent.id !== scent.id) { st.label = scent.name[lang]; st.setScent(scent); }
-    const r = rack.current, b = r?.querySelector('[aria-checked="true"]');
-    if (b && r.scrollWidth > r.clientWidth) { const a = b.getBoundingClientRect(), c = r.getBoundingClientRect(); r.scrollBy({ left: a.left + a.width / 2 - c.left - c.width / 2, behavior: 'smooth' }); }
-  }, [scent]);
+    // next frame, so the page direction is already set when the language has just changed
+    const id = requestAnimationFrame(() => {
+      const r = rack.current, b = r?.querySelector('[aria-checked="true"]');
+      if (b && r.scrollWidth > r.clientWidth) { const a = b.getBoundingClientRect(), c = r.getBoundingClientRect(); r.scrollBy({ left: a.left + a.width / 2 - c.left - c.width / 2, behavior: placed.current ? 'smooth' : 'instant' }); placed.current = true; }
+    });
+    return () => cancelAnimationFrame(id);
+  }, [scent, lang]);
 
   const goTo = (n) => { const el = wrap.current; window.scrollTo({ top: el.offsetTop + ((el.offsetHeight - innerHeight) * n) / LAST, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); };
+  const step = (d) => onScent(SHELF[(SHELF.findIndex((s) => s.id === scent.id) + d + SHELF.length) % SHELF.length]);
   const onKey = (e) => {
     const f = lang === 'ar' ? -1 : 1, d = { ArrowRight: f, ArrowDown: 1, ArrowLeft: -f, ArrowUp: -1 }[e.key];
     if (!d) return;
     e.preventDefault();
-    const i = (SCENTS.findIndex((s) => s.id === scent.id) + d + SCENTS.length) % SCENTS.length;
-    onScent(SCENTS[i]); rack.current.children[i].focus({ preventScroll: true });
+    const i = (SHELF.findIndex((s) => s.id === scent.id) + d + SHELF.length) % SHELF.length;
+    onScent(SHELF[i]); rack.current.children[i].focus({ preventScroll: true });
   };
 
   return (
@@ -73,8 +80,12 @@ export default function Story({ scent, onScent }) {
           <div className="hero-copy"><h1>{t.hero}</h1><p>{t.heroText}</p></div>
           <div className="hero-pick">
             <div aria-live="polite"><h2>{scent.name[lang]}</h2><p className="notes">{scent.notes[lang]}</p></div>
-            <div className="rack" role="radiogroup" aria-label={t.chooseScent} ref={rack} onKeyDown={onKey}>
-              {SCENTS.map((s) => <button key={s.id} type="button" role="radio" aria-checked={s.id === scent.id} aria-label={s.name[lang]} title={s.name[lang]} tabIndex={s.id === scent.id ? 0 : -1} style={{ '--oil': s.oil }} onClick={() => onScent(s)} />)}
+            <div className="shelf">
+              <button type="button" className="icon" tabIndex={-1} aria-hidden="true" onClick={() => step(-1)}>{lang === 'ar' ? <ChevronRight size={22} /> : <ChevronLeft size={22} />}</button>
+              <div className="rack" role="radiogroup" aria-label={t.chooseScent} ref={rack} onKeyDown={onKey}>
+                {SHELF.map((s) => <button key={s.id} type="button" role="radio" aria-checked={s.id === scent.id} aria-label={s.name[lang]} title={s.name[lang]} tabIndex={s.id === scent.id ? 0 : -1} onClick={() => onScent(s)}><Tinted oil={s.oil} /></button>)}
+              </div>
+              <button type="button" className="icon" tabIndex={-1} aria-hidden="true" onClick={() => step(1)}>{lang === 'ar' ? <ChevronLeft size={22} /> : <ChevronRight size={22} />}</button>
             </div>
             <a className="btn" href="#/catalog">{t.choose}</a>
             <p className="deal">{t.from(price(DEVICES.mini.aed))}</p>
@@ -85,9 +96,7 @@ export default function Story({ scent, onScent }) {
         <div className="labels">
           {t.labels.map((l, i) => { const to = [2, 4, 4, 3, 5, 10, 2][i]; const Tag = to ? 'button' : 'div'; return <Tag key={i} type={to ? 'button' : undefined} className="part-label" onClick={to ? () => goTo(to) : undefined}><span>{l}</span></Tag>; })}
         </div>
-        {t.steps.map((p, i) => <div className="part" data-stop={i + 2} key={i}><h2>{p.title}</h2><p>{p.body}</p>{p.fact ? <strong>{p.fact}</strong> : (
-          <div className="timer-pick" role="group" aria-label={t.timerH}>{[...TIMERS, 0].map((m) => <button key={m} type="button" aria-pressed={timer === m} onClick={() => { setTimer(m); stage.current?.setTimer(m); }}>{m ? t.minutes(m) : t.manual}</button>)}</div>
-        )}</div>)}
+        {t.steps.map((p, i) => <div className="part" data-stop={i + 2} key={i}><h2>{p.title}</h2><p>{p.body}</p><strong>{p.fact}</strong></div>)}
         <div className="part" data-stop="8">
           <h2>{t.days}</h2><p>{t.daysText}</p>
           <div className="day-pick" role="group" aria-label={t.strength}>

@@ -85,7 +85,7 @@ async function checkout(req, body) {
     payment_intent_data: { description: `Shadha order ${ref}`, metadata },
     shipping_address_collection: { allowed_countries: SHIP_TO }, phone_number_collection: { enabled: true },
     shipping_options: [{ shipping_rate_data: { type: 'fixed_amount', display_name: ar ? (delivery ? 'توصيل' : 'توصيل مجاني') : (delivery ? 'Delivery' : 'Free delivery'), fixed_amount: { amount: fils(delivery), currency: 'aed' } } }],
-    success_url: `${site}/?order={CHECKOUT_SESSION_ID}#/catalog`, cancel_url: `${site}/?bag=1#/catalog`,
+    success_url: `${site}/?order={CHECKOUT_SESSION_ID}#/checkout`, cancel_url: `${site}/?bag=1#/checkout`,
   });
   console.log(`checkout ${ref} AED ${(subtotal + delivery).toFixed(2)}`);
   return { url: s.url };
